@@ -228,7 +228,8 @@ hierarchy, no file permissions — just named capabilities.
 "did:ma:eve":                      # bare key → explicit deny (all access)
 ```
 
-A bare key with no value is an explicit deny. A YAML sequence is an allow set.
+A bare key with no value, or an explicit `null`, is an explicit deny. A YAML
+sequence is an allow set.
 **Deny always wins** — a direct deny overrides any wildcard or group allow.
 
 ### Where ACLs live

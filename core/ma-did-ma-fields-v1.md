@@ -28,6 +28,10 @@ It combines:
 7. `ma` is OPTIONAL. A document without `ma` is valid but unreachable for
    messaging.
 
+The container is not opaque, only its contents: `ma` MUST be a dag-cbor map
+(item 2) so that named extension fields can be added and ignored
+independently.
+
 ## 2. Required Reachability Field
 
 ### 2.1 `ma.services`

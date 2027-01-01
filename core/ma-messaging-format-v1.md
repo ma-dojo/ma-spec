@@ -227,6 +227,10 @@ has its own key material. A delivery that crosses a transport boundary MUST
 follow the message type's encryption requirement, including when both endpoints
 run on the same host or advertise the same transport endpoint.
 
+An in-process loopback is not a licence to skip encryption: a delivery to a
+recipient whose base DID differs from the runtime's own base DID MUST be
+encrypted even when both endpoints are served by the same runtime process.
+
 After a remote message has been decrypted and verified at ingress, a runtime
 MAY route the resulting `Message` through its internal queues without
 re-encrypting it. The authenticated `from` value MUST remain unchanged.
@@ -260,6 +264,12 @@ Algorithm:
 ## 6. Wire Format
 
 All messages and envelopes are CBOR-encoded (RFC 8949) for transport.
+
+Byte-valued fields — `content` and `signature` in a `Message`, `contentHash`
+and `signature` in `Headers`, and `mlKemCiphertext`, `encryptedContent` and
+`encryptedHeaders` in an `Envelope` — are CBOR byte strings (major type 2), not
+arrays of unsigned integers. The signature is computed over `Headers` encoded
+this way, so the encoding is normative for signature verification.
 
 ## References
 

@@ -62,7 +62,9 @@ principal (no nested path, no `#fragment`), resolved by looking up `<name>`
 in a runtime-maintained named group registry — a manifest-stored map from
 group name to an IPLD link to a plain list of member DIDs. See
 [runtime-v1.md §12.1](../runtime/runtime-v1.md#121-aclmap-format) for
-the registry's storage location and format. Other implementations MAY
+the registry's storage location and format. `<name>` is an opaque key looked
+up verbatim: a `.` inside it is part of the name, not a path separator, and no
+hierarchical resolution is performed. Other implementations MAY
 define different group-reference syntaxes and resolution mechanisms.
 
 Once resolved, a group entry behaves exactly like a DID entry: if the
@@ -91,12 +93,24 @@ runtime, regardless of fragment.
 **Matching rule:** A caller matches `"#"` if and only if
 `strip_fragment(caller)` equals the runtime's own DID.
 
+**Normalisation (normative).** Before evaluation, the caller identity MUST be
+normalised as follows:
+
+| Caller identity | Normalised form |
+| --- | --- |
+| `did:ma:<runtime>#<fragment>` | `#<fragment>` |
+| `did:ma:<runtime>` (the runtime itself, bare) | `#` |
+| `did:ma:<other>#<fragment>` | `did:ma:<other>` |
+| anything else, including `#<fragment>` | unchanged |
+
+A bare `did:ma:<runtime>` therefore matches `"#"`, and
+`did:ma:<runtime>#fortune` matches `"#fortune"`. Every gate that consults an
+ACL — CRUD, IPFS, and entity dispatch alike — MUST normalise the caller the
+same way.
+
 The `"#"` key is evaluated **after** a direct principal match (step 1 in
 §7) and **before** the `"*"` wildcard (step 3 in §7). It may be used as an
-allow entry or an explicit deny. Reference runtimes pre-normalise
-same-runtime DID-URL callers (`did:ma:<runtime>#fortune`) to local fragment
-principals (`#fortune`) before evaluating ACLs; this lets `"#fortune"` match
-one entity and `"#"` match any local entity.
+allow entry or an explicit deny.
 
 **Rationale:** Actors are the unit of locality in the Actor Model. Entities
 running on the same runtime share an address space and trust boundary;
@@ -108,25 +122,33 @@ such as `#root` and `#scheduler`.
 
 ## 5. AclMap format (continued)
 
+ACL maps are stored on IPFS as dag-cbor; the YAML form below is the authoring
+and interchange representation. The rules in this section apply whenever an
+implementation serialises an ACL map to YAML.
+
 Implementations MUST serialise and accept ACL maps in this exact form:
 
 ```yaml
 # Transport gate — who may use which protocols
 "*":              [inbox]          # everyone: inbox access
 "did:ma:alice":   [inbox, ipfs]    # alice: inbox + ipfs
-"did:ma:eve":                      # bare key → explicit deny
+"did:ma:eve":     null             # explicit deny
 
 ```
 
 Serialisation rules (normative):
 
-- A deny entry MUST serialise as a bare YAML key with no value (implicit
-  `null`). Parsers MUST accept both bare key and explicit `null`.
-- An allow entry MUST serialise as a non-empty YAML sequence. Parsers MUST
-  treat a non-empty sequence as an allow set.
+- A deny entry MUST serialise as a YAML key with a null value: either the bare
+  key (`did:ma:eve:`) or an explicit `null` (`did:ma:eve: null`). In dag-cbor
+  the value is `null`. Parsers MUST accept both YAML forms.
+- An allow entry MUST serialise as a non-empty YAML sequence in YAML, and as a
+  non-empty CBOR array in dag-cbor. Parsers MUST treat a non-empty sequence as
+  an allow set.
 - An empty sequence `[]` is valid YAML but MUST be treated as explicit deny,
-  equivalent to `null`. Implementations SHOULD log a warning at load time
-  when an empty sequence is encountered (it is a likely authoring mistake).
+  equivalent to `null`. Implementations MAY log a warning at load time when an
+  empty sequence is encountered (it is a likely authoring mistake); detecting
+  it requires inspecting the raw document, since `[]` and `null` both decode
+  to deny.
 
 ---
 
@@ -158,14 +180,15 @@ Entity-level ACLs may use arbitrary strings as capability names
 
 ## 7. Evaluation algorithm (normative)
 
-**Input:** ACL map `A`, caller DID `caller`, capability set `required`
+**Input:** ACL map `A`, caller DID `caller` (normalised first, as specified in
+§4), capability set `required`
 (one or more strings; **OR semantics** — the check passes if the caller
 holds **at least one** of the listed capabilities).
 
 **Per-check algorithm:**
 
 ```
-normalised = normalise_principal(caller)
+normalised = normalise(caller)   # §4: did:ma:<runtime>#x → #x, bare did:ma:<runtime> → #
 
 # Step 1 — Direct principal lookup (terminates evaluation)
 if A[normalised] exists:
@@ -189,10 +212,14 @@ if A["*"] exists:
         return DENY
 
 # Step 4 — Group principal expansion, if the implementation supports it
+# 4a: deny groups — checked first, deny wins
 for each key in A where key.starts_with("+") and A[key] is Deny:
+  if resolve_group(key) fails:         return DENY   # fail closed for deny
   if normalised ∈ resolve_group(key):  return DENY
 
+# 4b: allow groups
 for each key in A where key.starts_with("+") and A[key] is Allow(caps):
+  if resolve_group(key) fails:         continue      # contributes no members
   if normalised ∈ resolve_group(key):
     if caps.contains("*") or caps ∩ required ≠ ∅:  return ALLOW
 
@@ -204,10 +231,13 @@ Rules:
 
 1. An explicit Deny for the caller's principal terminates evaluation immediately.
 2. A direct principal match (step 1), local-actor match (step 2), or wildcard match
-   (step 3) terminates evaluation immediately.
+   (step 3) terminates evaluation immediately; these steps never fall through
+   to group expansion.
 3. An empty sequence `[]` on a principal is explicit deny. Implementations
-  SHOULD log a warning at load time.
+   MAY log a warning at load time (§5).
 4. Multiple strings in `required` use **OR semantics**.
+5. A deny group that cannot be resolved denies; an allow group that cannot be
+   resolved contributes no members.
 
 ---
 

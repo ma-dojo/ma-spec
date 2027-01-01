@@ -1,8 +1,8 @@
 # ma-runtime-v1 — 間 Runtime Specification
 
 **Status:** Recommendation
-**Version:** 1.2.7
-**Date:** 13 December 2026
+**Version:** 1.2.8
+**Date:** 1 January 2027
 
 ---
 
@@ -824,7 +824,9 @@ where `<name>` is looked up directly in the runtime's named group registry
 — `manifest.grp`, a map from group name to an IPLD link to a plain flat
 list of member DIDs (CRUD-addressed as `/grp/<name>`, §8). There is no
 nested path and no `#fragment` in a group reference — `+<name>` is the only
-supported group-reference syntax:
+supported group-reference syntax, and `<name>` is an opaque key matched
+verbatim: a `.` inside it is part of the name, not a path separator. For
+example:
 
 ```yaml
 +fortune-friends: [fortune, secret]
@@ -847,29 +849,37 @@ dispatch, no round-trip. See §12.4 for the full evaluation order.
 
 ### 12.2 Canonical YAML format
 
+ACL maps are stored on IPFS as dag-cbor; the YAML form below is the authoring
+and interchange representation. The rules in this section apply whenever an
+implementation serialises an ACL map to YAML.
+
 Implementations MUST serialise and accept ACL maps in this exact form:
 
 ```yaml
 # Transport gate — who may use which protocols
 "*":              [inbox]          # everyone: inbox access
 "did:ma:alice":   [inbox, ipfs]    # alice: inbox + ipfs
-"did:ma:eve":                      # bare key → explicit deny
+"did:ma:eve":     null             # explicit deny
 
 # Group entries — group members inherit these capabilities
 "+fortune-friends": [fortune, secret]
 "+admins": [admin, supersecret]
-"+banned":                    # group is explicitly denied
+"+banned": null                # group is explicitly denied
 ```
 
 Serialisation rules (normative):
 
-- A deny entry MUST serialise as a bare YAML key with no value (implicit
-  `null`). Parsers MUST accept both bare key and explicit `null`.
-- An allow entry MUST serialise as a non-empty YAML sequence. Parsers MUST
-  treat a non-empty sequence as an allow set.
+- A deny entry MUST serialise as a YAML key with a null value: either the bare
+  key (`did:ma:eve:`) or an explicit `null` (`did:ma:eve: null`). In dag-cbor the
+  value is `null`. Parsers MUST accept both YAML forms.
+- An allow entry MUST serialise as a non-empty YAML sequence in YAML, and as a
+  non-empty CBOR array in dag-cbor. Parsers MUST treat a non-empty sequence as
+  an allow set.
 - An empty sequence `[]` is valid YAML but MUST be treated as explicit deny,
-  equivalent to `null`. Implementations SHOULD log a warning at load time
-  when an empty sequence is encountered (it is a likely authoring mistake).
+  equivalent to `null`. Implementations MAY log a warning at load time when an
+  empty sequence is encountered (it is a likely authoring mistake); detecting
+  it requires inspecting the raw document, since `[]` and `null` both decode to
+  deny.
 
 ---
 
@@ -884,6 +894,7 @@ layer. They MUST NOT be used as entity names (see §15).
 | `"identity-publish"` | Transport | Enforced. Required for `application/vnd.ma.identity.publish.request` (DID-document publishing) on `/ma/ipfs/0.0.1` (§7). Independent of `"ipfs"` — granting one does not grant the other. Bypassed for owners. |
 | `"crud"` | Transport | Enforced. Required to send to `/ma/crud/0.0.1` (§8). Bypassed for owners. This is the **only** gate most CRUD operations receive — see the note below. |
 | `"inbox"` | Transport | Reserved, **not enforced** by the reference runtime. `/ma/inbox/0.0.1` has no ACL check at all (§5.3); this string exists only for implementations that choose to gate inbox delivery themselves. |
+| `"acl"` | Any | Reserved, **not enforced** by the reference runtime. Intended to separate ACL-administration rights from general CRUD access; ACL documents are currently managed under the blanket `crud` gate. |
 | `"*"` (in Allow set) | Any | Grants all capabilities for this principal |
 
 Beyond the two ad-hoc checks in §12.7 (entity delete requires `delete` +
@@ -914,14 +925,17 @@ Entity-level ACLs may use arbitrary strings as capability names
 This section defines the **mandatory evaluation order** for implementations.
 Deviation from this order produces incorrect deny-wins semantics.
 
-**Input:** ACL map `A`, caller DID `caller`, capability set `required`
+**Input:** ACL map `A`, caller DID `caller` (normalised per
+[ma-acl-v1.md §4](../core/ma-acl-v1.md): `did:ma:<runtime>#x` → `#x`, bare
+`did:ma:<runtime>` → `#`, another DID loses its fragment), capability set
+`required`
 (one or more strings, **OR semantics** — the check passes if the caller
 holds **at least one** of the listed capabilities).
 
 **Per-check algorithm:**
 
 ```
-normalised = strip_fragment(caller)
+normalised = normalise(caller)
 
 # Step 1 — Direct DID lookup (O(1), terminates evaluation)
 if A[normalised] exists:
@@ -932,7 +946,16 @@ if A[normalised] exists:
             return ALLOW
         return DENY          ← direct entry but no matching cap
 
-# Step 2 — Wildcard entry (O(1), terminates evaluation)
+# Step 2 — Local-actor principal (terminates evaluation)
+if normalised starts with "#" and A["#"] exists:
+    if A["#"] is Deny:
+        return DENY
+    if A["#"] is Allow(caps):
+        if caps.contains("*") or caps ∩ required ≠ ∅:
+            return ALLOW
+        return DENY
+
+# Step 3 — Wildcard entry (O(1), terminates evaluation)
 if A["*"] exists:
     if A["*"] is Deny:
         return DENY
@@ -941,20 +964,24 @@ if A["*"] exists:
             return ALLOW
         return DENY
 
-# Step 3 — Group principal scan (+prefix keys only; synchronous cache
+# Step 4 — Group principal scan (+prefix keys only; synchronous cache
 # lookup in the reference runtime, see §12.1)
-# 3a: deny groups — checked first, deny wins
+# 4a: deny groups — checked first, deny wins
 for each key in A where key.starts_with("+") and A[key] is Deny:
+    if resolve_group(key) fails:
+        return DENY          ← fail closed for a deny group
     if normalised ∈ resolve_group(key):
         return DENY
 
-# 3b: allow groups
+# 4b: allow groups
 for each key in A where key.starts_with("+") and A[key] is Allow(caps):
+    if resolve_group(key) fails:
+        continue             ← contributes no members
     if normalised ∈ resolve_group(key):
         if caps.contains("*") or caps ∩ required ≠ ∅:
             return ALLOW
 
-# Step 4 — Default deny
+# Step 5 — Default deny
 return DENY
 ```
 
@@ -962,12 +989,16 @@ return DENY
 
 1. An explicit `null` (Deny) for the caller's DID terminates evaluation
    immediately — no wildcard or group can override it.
-2. A direct DID match (step 1) or wildcard match (step 2) terminates
-   evaluation — the caller does not fall through to group checks.
+2. A direct DID match (step 1), local-actor match (step 2), or wildcard
+   match (step 3) terminates evaluation — the caller does not fall through to
+   group checks.
 3. An empty sequence `[]` on a principal is explicit deny. Implementations
-  SHOULD log a warning at load time.
+   MAY log a warning at load time (§12.2).
 4. Multiple capability strings in `required` use **OR semantics**: the check
    passes as soon as the caller holds any one of them.
+5. A deny group that cannot be resolved denies; an allow group that cannot be
+   resolved contributes no members.
+
 ---
 
 ### 12.5 Performance guidance
@@ -1016,7 +1047,9 @@ exactly two additional checks for entity management — they are **not**
 symmetric:
 
 - **Delete** an entity: the caller MUST hold both `delete` and `entities`
-  in the root ACL.
+  in the root ACL. Both are required: the implementation MUST evaluate the two
+  capabilities as separate checks, since a single check gives OR semantics
+  ([ma-acl-v1.md §7](../core/ma-acl-v1.md)).
 - **Upsert** (register/replace) an entity: the caller MUST hold the
   entity's own `kind` protocol ID (e.g. `/ma/stateless/python/0.0.1`) as a
   capability in the root ACL — there is no `create`/`entities`
