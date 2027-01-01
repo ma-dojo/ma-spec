@@ -605,6 +605,15 @@ path (§8), never by sending a message to the fragment address itself.
 5. Call the entity plugin's `on_message` dispatch function (same export
    for both stateless and stateful kinds).
 
+After the `on_message` handler returns, the runtime MUST discard the inbound
+message and envelope objects (ciphertext, headers, content, and signature). The
+replay guard retains only the message ID and its retention deadline until
+`exp + skew` ([ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §5).
+Content the entity needs to keep is stored as its own state or in an inbox actor.
+An entity may keep the inbound `id` and `from` in its own state — for example to
+reply later via `ma_send` with `reply_to`, or to match a later reply — without
+retaining the message object.
+
 A runtime MUST require actor message targets to be full DID-URLs at the
 actor/runtime boundary. Bare fragments (`#room`, `room`) are not valid
 `msg.to` values and MUST NOT be exposed to entity plugins as recipient

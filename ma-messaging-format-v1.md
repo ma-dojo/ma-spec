@@ -291,6 +291,17 @@ network outages rather than multi-day absence. Content that must outlive the
 message belongs in content-addressed storage such as an actor inbox, referenced
 by the message; once the window has passed, the sender must send again.
 
+A receiver MUST discard the message and envelope objects — ciphertext, headers,
+content, and signature — once the message has been delivered to its destination
+and is no longer needed for delivery. Replay protection retains only the message
+ID and its retention deadline until `exp + skew`. A queued message that has not
+been delivered MUST be discarded once `now > exp + skew`.
+
+Discarding the message does not forbid application-level correlation state:
+keeping a message ID (and, where needed, the peer's address) for a delayed reply
+or to match an incoming `replyTo` (§1.3) is permitted and is not retention of the
+message object.
+
 ## 6. Wire Format
 
 All messages and envelopes are CBOR-encoded (RFC 8949) for transport, in

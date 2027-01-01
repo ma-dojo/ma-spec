@@ -326,6 +326,14 @@ Its return value is **ignored** — a script communicates outbound
 exclusively via the [messaging primitives](#10-messaging-primitives)
 (`ma-send!`, `ma-reply!`).
 
+Once `on-message` returns, the host MUST discard the inbound message and
+envelope objects; replay protection retains only the message ID and its
+retention deadline until `exp + skew`. Content the script needs to keep is
+stored as its own state or in an inbox actor. Storing `(msg-id msg)` and
+`(msg-from msg)` as correlation state — for a delayed reply through `ma-send!`
+with `reply_to`, or to match a later `replyTo` — keeps only identifiers, not the
+message object.
+
 If the current script does not define `on-message`, the host MUST NOT fabricate
 a reply: it logs and drops the message. A host MAY instead reply
 `[:error, "no behaviour configured"]` when the inbound message clearly expects

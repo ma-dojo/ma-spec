@@ -53,9 +53,11 @@ No global ordering across multiple senders is guaranteed.
 
 ### 3.2 Persistence
 
-Receivers MAY persist messages in a local mailbox. Persistence policy is
-implementation-defined. `application/vnd.ma.chat` explicitly opts out of
-required persistence (see [ma-chat-messages-v1.md](ma-chat-messages-v1.md) §1).
+Receivers MAY persist undelivered messages in a local mailbox. Persisted
+message objects MUST be discarded once delivered or expired (§4); persistence
+policy for actor content is implementation-defined. `application/vnd.ma.chat`
+explicitly opts out of required persistence (see
+[ma-chat-messages-v1.md](ma-chat-messages-v1.md) §1).
 
 ### 3.3 Replies
 
@@ -77,8 +79,9 @@ Each message carries an `exp` field (Unix epoch seconds). Receivers:
 2. MUST discard messages whose `exp` has passed at the time of receipt. The
    30-second clock-skew allowance of
    [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §5 applies.
-3. SHOULD prune persisted messages whose `exp` has passed on startup or
-   periodic maintenance.
+3. MUST discard message objects once `exp + skew` has passed, on startup or
+   periodic maintenance. Actor-owned content stored from a message is
+   application data, not a message object.
 
 The sender-side default TTL is one hour: senders that do not choose an explicit
 expiry set `exp` to `now + 3600`, as defined in
@@ -88,7 +91,14 @@ The expiry ceiling is a delivery limit, not an archival lifetime: it bounds
 replay retention and covers transient network outages, not multi-day absence.
 Content that must outlive the message is stored by the receiving actor (for
 example an inbox actor) as its own persistent data and referenced by a message;
-persisted messages whose `exp` has passed are pruned as above.
+persisted messages whose `exp + skew` has passed are pruned as above.
+
+After a message has been delivered to its destination actor — for example after
+its content has been stored in an inbox actor — the receiver MUST discard the
+message and envelope objects, retaining only the replay entry (`id` and
+retention deadline) until `exp + skew`. Keeping a message `id` and sender
+address in the actor's own pending-request state for `replyTo` correlation is
+application state, not retention of the message object.
 
 ## 5. Access Control
 
