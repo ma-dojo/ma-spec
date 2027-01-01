@@ -166,12 +166,8 @@ be interpreted as described in RFC 2119.
 A conforming host implements the general plugin ABI defined in
 [runtime-v1.md §13.2](runtime-v1.md#132-plugin-abi): **exactly two**
 Wasm-level exports, always — `on_message` for incoming messages, `on_signal`
-for every runtime-originated lifecycle event. An earlier draft of this
-specification had six separately-named exports (`set_state`/
-`set_behaviour`/`do_init`/`do_start`/`do_shutdown`/`on_message`); the first
-five have been collapsed into the single `on_signal` export, which the
-runtime calls in this fixed order on every load, whenever each signal is
-applicable:
+for every runtime-originated lifecycle event. The runtime calls `on_signal` in
+this fixed order on every load, whenever each signal is applicable:
 
 ```
 on-signal([:set-state, state])       <- only if persisted state already exists
@@ -227,9 +223,9 @@ specification (§2): an author who wants shutdown-time persistence writes
 `(ma-save-state!)` into their own `on-signal` explicitly (typically via
 the stdlib convention, §15), never implicitly on their behalf.
 
-**Why collapse five exports into one.** Adding a future lifecycle
-concept (e.g. a hypothetical pause/resume/migrate signal) no longer
-requires *any* ABI change — no new Wasm export, no new `KindNode` field,
+**Why a single lifecycle export.** Adding a future lifecycle
+concept (e.g. a hypothetical pause/resume/migrate signal) requires *no* ABI
+change — no new Wasm export, no new `KindNode` field,
 no host-side registration change. It only requires the runtime to start
 sending a new atom at the appropriate point, and a script that cares about
 it adds a `cond` branch to its own `on-signal`. Scripts that don't care
@@ -515,10 +511,8 @@ A conforming host MUST support at least:
 `define`, `lambda`, `let`, `let*`, `letrec`, `if`, `cond`, `when`, `unless`,
 `begin`, `and`, `or`, `quote`, `set!`.
 
-`let*`, `letrec`, `when`, and `unless` are **required**, not optional sugar
-— an earlier draft deferred them to a convention prelude on the theory
-(borrowed from zscheme) that anything not built in could be loaded as a
-standard library. That reasoning does not transfer here: ma-scheme's only
+`let*`, `letrec`, `when`, and `unless` are **required**, not optional sugar:
+ma-scheme's only
 inclusion mechanism, `ma-include-ipfs` (§11.1), composes libraries of
 ordinary `define`d values/procedures — there is no `define-syntax` or any
 other macro system, so a library can never add new *syntax*. Special
@@ -1169,8 +1163,8 @@ library source layer per
   arbitrary, unknown-in-advance scripts, both exports MUST always be
   present at the Wasm level regardless of what any given script happens
   to define, since the host can't know in advance which signals a loaded
-  script cares about. There is no `KindNode.api`/`lifecycle` field to
-  populate — both have been removed (runtime-v1.md §10.2); this kind's
+  script cares about. A kind declares no API surface beyond its
+  `host_functions` (runtime-v1.md §10.2): its
   Wasm export list is simply always these two, unconditionally.
    - `on_signal` MUST decode the incoming term (§3) and:
       - For `:set-state`: decode the given bytes into the live state table

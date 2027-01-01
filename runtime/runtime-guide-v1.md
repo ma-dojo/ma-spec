@@ -306,8 +306,7 @@ it — plugins receive *only* the functions they need (principle of least
 privilege).
 
 Every kind exports the same single dispatch function, `on_message` — there
-is no separate export per statefulness; `handle_cast`/`handle_call` were an
-earlier, synchronous way of thinking and are no longer used. Two built-in
+is no separate export per statefulness. Two built-in
 profiles exist, differing only in whether `init` and state persistence are
 used (statelessness exists purely to avoid needlessly persisting/publishing
 empty or unchanged state to IPFS — since content is encrypted, even

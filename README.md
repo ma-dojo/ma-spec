@@ -10,7 +10,7 @@ ML-KEM-768 for key encapsulation, and iroh for peer-to-peer transport. Every ent
 interaction is a signed message. There is no shared state, no central server,
 no synchronous return channel.
 
-## Architecture — three layers
+## Architecture — four layers
 
 The specifications are organized in layers. Each layer builds on the one
 below it, and each is useful on its own. The lower the layer, the fewer
@@ -77,6 +77,8 @@ implementation must agree on.
 - [Messaging Format](core/ma-messaging-format-v1.md) — Signed CBOR message envelope,
   foundational message types (`vnd.ma.message`, `vnd.ma.broadcast`),
   encryption envelope, replay protection, correlation semantics.
+- [Test Vectors](test-vectors-v1.md) — Concrete seeds, a signed DID document, a
+  signed message and an encrypted envelope, byte for byte.
 
 ### Core conventions — [core/](core/README.md)
 

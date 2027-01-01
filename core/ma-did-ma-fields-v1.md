@@ -28,9 +28,8 @@ It combines:
 7. `ma` is OPTIONAL. A document without `ma` is valid but unreachable for
    messaging.
 
-The container is not opaque, only its contents: `ma` MUST be a dag-cbor map
-(item 2) so that named extension fields can be added and ignored
-independently.
+`ma` MUST be a dag-cbor map (item 2); the fields inside the map are opaque to
+this layer.
 
 ## 2. Required Reachability Field
 
@@ -136,9 +135,6 @@ Any single service satisfies requirement 2. An entity MAY advertise only
 For the `/ma/runtime/0.0.1` protocol, the `runtime` field is an IPLD link
 to the runtime manifest root CID. See [runtime-v1.md](../runtime/runtime-v1.md)
 for the normative runtime definition.
-
-Earlier IPNS-based string variants of the `runtime` field are superseded for
-this protocol.
 
 Example:
 

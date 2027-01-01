@@ -10,12 +10,9 @@ independent message types — `application/vnd.ma.identity.publish.request`
 (delegated DID-document publishing) and `application/vnd.ma.ipfs.request`
 (generic content storage) — and the semantics for each.
 
-Earlier drafts of this specification unified both operations under a single
-message type (`application/x-ma-ipfs-request`) discriminated by an internal
-`kind` field. That design has been replaced: each operation now has its own
-message type and its own ACL capability, since identity-publish transmits
-sensitive IPNS key material and warrants a strictly separate access grant
-from generic, low-sensitivity content storage.
+Each operation has its own message type and its own ACL capability:
+identity-publish transmits sensitive IPNS key material and warrants a strictly
+separate access grant from generic, low-sensitivity content storage.
 
 ## 1. Service Protocol
 
@@ -152,10 +149,11 @@ The reply MUST set `replyTo` to the `id` of the originating request message.
 
 ### 4.1 Replay protection
 
-The receiver MUST maintain a replay cache (e.g. sliding time window) keyed on
-the message `id`. A request whose `id` has been seen within the window MUST be
-rejected before any key material or payload is processed — this applies to
-both message types.
+The receiver MUST maintain a replay cache keyed on the message `id` and retain
+each id for as long as the message can be valid
+([ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5). A request whose
+`id` has been seen MUST be rejected before the payload — and in particular its
+`ipns_secret_key` — is parsed or used. This applies to both message types.
 
 ### 4.2 ACL
 

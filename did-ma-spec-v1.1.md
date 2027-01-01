@@ -18,11 +18,9 @@ his 1997 OOPSLA keynote, *"The Computer Revolution Hasn't Happened Yet"*, where
 he argued that the messaging *between* objects — the 間 — matters more than the
 objects themselves.
 
-Version 1.1 moves the application-layer asymmetric algorithms from Ed25519 and
-X25519 to ML-DSA-65 (FIPS 204) for signatures and ML-KEM-768 (FIPS 203) for
-key encapsulation. The IPFS/IPNS identity model is unchanged: each DID is still
-bound to an IPNS key, and the IPNS root key remains a classical Ed25519 key in
-1.1.
+Application-layer asymmetric operations use ML-DSA-65 (FIPS 204) for
+signatures and ML-KEM-768 (FIPS 203) for key encapsulation. Each DID is bound
+to an IPNS key, and the IPNS root key is a classical Ed25519 key.
 
 This document covers the full `did:ma` specification: identifier syntax, DID
 document format, verification method types, proof format, serialisation, the
@@ -80,9 +78,9 @@ codec (`0x72`), encoded per the
 [CID specification](https://github.com/multiformats/cid).
 The canonical string form is base36lower (multibase prefix `k`).
 
-In 1.1 the IPNS root key remains a classical Ed25519 key. IPNS does not yet
-provide a post-quantum name system, so the identifier's trust root is not
-post-quantum. This is a known residual risk, documented in §5.6.
+The IPNS root key is a classical Ed25519 key. IPNS provides no post-quantum
+name system, so the identifier's trust root is not post-quantum; this residual
+risk is documented in §5.6.
 
 Implementations MUST accept any IPNS Name that is a canonical CIDv1 string using
 the `libp2p-key` codec, encoded in base36lower (multibase prefix `k`), whose
@@ -392,9 +390,10 @@ encoding) to ensure all implementations produce identical bytes for the same
 logical structure. dag-cbor is the canonical format for computing document
 hashes and proof signatures.
 
-Note: Messages use plain CBOR (RFC 8949) for signing — not dag-cbor —
-because messages are not stored in IPFS and do not contain IPLD links. See
-[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §3 for message signing.
+Note: Messages are signed in CBOR (RFC 8949) deterministic encoding — the same
+key ordering as dag-cbor, without IPLD links — because messages are not stored
+in IPFS. See
+[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §3 and §6.
 
 The CBOR representation uses the same property names as the JSON representation.
 
@@ -463,8 +462,8 @@ To create a `did:ma` identifier and its associated DID document:
    Kubo is the de facto standard IPFS implementation. Generating keys directly
    through the IPFS node (rather than importing externally created keys)
    is RECOMMENDED, as it ensures the key material never exists outside the
-   node's keystore. Either approach is acceptable. The IPNS root key remains a
-   classical Ed25519 key in 1.1.
+   node's keystore. Either approach is acceptable. The IPNS root key is a
+   classical Ed25519 key.
 
 1. **Generate cryptographic key material:**
    - Generate an ML-DSA-65 signing key pair (from a 32-byte signing seed) for
@@ -601,8 +600,8 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 - **XChaCha20-Poly1305** is used for authenticated encryption of message content
   in envelopes.
 
-- The IPNS root key and IPNS record signatures remain classical Ed25519; they
-  are not post-quantum in 1.1 (see §5.6).
+- The IPNS root key and IPNS record signatures are classical Ed25519 and are
+  not post-quantum (see §5.6).
 
 ### 5.2 Key Management
 
@@ -633,13 +632,12 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 
 ### 5.4 Replay Protection
 
-- Messages in the `did:ma` protocol include a unique identifier (nanoid), a
-  timestamp, and a content hash.
+- Messages carry a unique identifier (nanoid), a creation timestamp, an expiry,
+  and a content hash.
 
-- Receivers maintain a replay guard that tracks seen message IDs within a
-  configurable time window (default: 120 seconds).
-
-- Clock skew tolerance of 30 seconds is permitted.
+- Message freshness, the expiry ceiling, clock-skew tolerance and replay
+  retention are specified in
+  [ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §5.
 
 ### 5.5 Transport Authentication
 
@@ -652,7 +650,7 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 
 ### 5.6 Residual Risks
 
-- The IPNS root remains a classical Ed25519 key in 1.1. An attacker with a
+- The IPNS root is a classical Ed25519 key. An attacker with a
   cryptographically relevant quantum computer could, in principle, forge IPNS
   records or derive the IPNS private key, undermining the identifier's trust
   root. Application-layer messages and DID document proofs remain protected by
@@ -728,6 +726,11 @@ Messaging, service protocols, runtime behaviour, and access control are
 specified in the companion documents in this repository — see
 [ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) to start, or browse
 [core/](core/README.md) and [runtime/](runtime/README.md).
+
+## Test Vectors
+
+Concrete key material, a signed DID document, a signed message and an encrypted
+envelope are given in [test-vectors-v1.md](test-vectors-v1.md).
 
 ## Reference Implementation
 

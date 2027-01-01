@@ -719,8 +719,7 @@ attributes:
   A kind MUST declare exactly one of: `cid` present (shared binary), or
   `cid` absent with entities required to supply `EntityNode.behaviour`
   (own binary) — never both, never neither.
-- `type` — how the runtime executes the Wasm bytes for this kind (was
-  `evaluator` in an earlier draft of this spec — same field, renamed).
+- `type` — how the runtime executes the Wasm bytes for this kind.
   `extism` is the only currently-implemented value; others (`native`,
   `bash`, `lua`) are reserved for future use and MUST cause `load()` to
   fail cleanly if requested.
@@ -748,16 +747,12 @@ attributes:
 | `stateless` | `false` | `[ma_send, ma_reply]` |
 | `stateful` | `true` | `[ma_send, ma_reply, ma_set_state]` |
 
-There is no `api`/`lifecycle` field anymore — an earlier draft had both,
-enumerating which of five separately-named lifecycle exports a kind
-provided and in what order the runtime should invoke them. Both fields
-are gone along with the exports they described (§13.2): every kind
-exports exactly `on_message` and `on_signal`, always, and which of the
-five lifecycle signals actually does anything for a given entity is
-determined purely by data availability (does state exist? does a
-behaviour reference exist? is this genesis?) — nothing left for a
-`KindNode` to declare about this. A kind whose `on_signal` has nothing to
-do for a particular signal simply no-ops on it.
+Every kind exports exactly `on_message` and `on_signal`, always, and which of
+the five lifecycle signals actually does anything for a given entity is
+determined purely by data availability (does state exist? does a behaviour
+reference exist? is this genesis?) — a `KindNode` declares nothing about
+this. A kind whose `on_signal` has nothing to do for a particular signal
+simply no-ops on it.
 
 `behaviour` (above) is additionally meaningful only for kinds whose shared
 binary interprets source text; in which case `host_functions` additionally
@@ -1154,15 +1149,10 @@ stateful, no exceptions — exports **exactly two** functions:
 | `on_message` | `(Bytes) → Bytes` | Called for every incoming fragment-addressed message |
 | `on_signal` | `(Bytes) → Bytes` | Called for every runtime-originated lifecycle event (below) — never for messages |
 
-There is no per-kind declaration of which lifecycle stages a kind
-"supports." An earlier draft of this specification had five additional,
-separately-named exports (`set_state`/`set_behaviour`/`do_init`/
-`do_start`/`do_shutdown`), each optionally listed in `KindNode.api`/
-`KindNode.lifecycle` (§10.2). All five, and both of those `KindNode`
-fields, have been removed entirely — collapsed into the single
-`on_signal` export above. Whether a given signal actually does anything
-for a given entity is determined purely by data availability, never by
-anything a kind declares:
+A kind declares nothing about which lifecycle stages it "supports": every
+plugin exports both `on_message` and `on_signal`, and whether a given signal
+actually does anything for a given entity is determined purely by data
+availability:
 
 | Signal | Argument | Fires when |
 |--------|-----------|-------------|
@@ -1261,12 +1251,9 @@ same scripting environment, so kind-level `extends`/`behaviour` share one
 namespace. Multi-piece library composition within ma-scheme (a shared library
 plus an entity-specific script) remains the dialect's own `ma-include-ipfs`
 primitive ([lambda-ma-scheme-v1.md §11.1](lambda-ma-scheme-v1.md#111-ma-include-ipfs--top-level-only-library-composition)),
-not something this runtime layer resolves on the dialect's behalf. (An earlier
-draft of this specification had the runtime itself scan fetched content for
-`#/ipfs/<cid>`/`#/ipns/<key>` directive lines and recursively splice them before
-ever delivering it — that mechanism has been removed. Composition now happens
-*inside* the scripting language, visibly, at the author's explicit choice, not
-via runtime-level text-preprocessing invisible to the dialect.)
+not something this runtime layer resolves on the dialect's behalf: composition
+happens *inside* the scripting language, visibly, at the author's explicit
+choice, never via runtime-level text-preprocessing invisible to the dialect.
 
 This composes cleanly with the three-tier reuse model (§13.2.1): the
 **kind** (`KindNode.cid`) is the generic compiled binary, the
@@ -1283,13 +1270,9 @@ kinds that declare `behaviour`):
 |----------|-----------|--------------|
 | `ma_ipfs_include` | `(Bytes) → Bytes` | Fetches the content at a reference (`/ipfs/<cid>`: plain content-addressed fetch; `/ipns/<key>`: resolve then fetch), returning it as UTF-8 text. A single, flat fetch — no recursion, no directive scanning, no notion of ma-scheme syntax at all. This is a dumb "give me the bytes at this reference" primitive; the recursive expansion algorithm (depth limit, cycle guard, splicing into the current environment) is entirely the guest's own responsibility, implementing [lambda-ma-scheme-v1.md §11.1](lambda-ma-scheme-v1.md#111-ma-include-ipfs--top-level-only-library-composition) by calling this host function once per reference it encounters |
 
-There is no host function that lets a script read back its own
+No host function lets a script read back its own
 `EntityNode.behaviour` content or change its own or any other entity's
-behaviour reference — an earlier draft had `ma_get_behaviour`/
-`ma_get_behaviour_cid`/`ma_set_behaviour_cid` for exactly this, including a
-queued-mutation-and-republish mechanism mirroring `ma_create_entity`/
-`ma_delete_entity` (§13.4). All three, and the republish machinery behind
-them, have been removed: an entity's behaviour reference is immutable from
+behaviour reference: an entity's behaviour reference is immutable from
 within ma-scheme for its entire lifetime (see
 [lambda-ma-scheme-v1.md §11](lambda-ma-scheme-v1.md#11-behaviour-composition)) — it only
 ever changes via ordinary external CRUD followed by a reload. A script
@@ -1425,11 +1408,9 @@ ma_ipfs_include(Bytes) → Bytes  ; raw UTF-8 reference bytes (e.g. "#/ipfs/bafy
                                  ; fetch — no recursion, no caching.
 ```
 
-There is no `ma_get_behaviour`/`ma_get_behaviour_cid`/`ma_set_behaviour_cid`
-in this specification — an earlier draft had all three, including a
-queued-mutation-and-republish mechanism mirroring `ma_create_entity`/
-`ma_delete_entity` below. They have been removed entirely: an entity's
-behaviour reference is immutable from within ma-scheme (see
+The host provides no `ma_get_behaviour`, `ma_get_behaviour_cid` or
+`ma_set_behaviour_cid`: an entity's behaviour reference is immutable from
+within ma-scheme (see
 [lambda-ma-scheme-v1.md §11](lambda-ma-scheme-v1.md#11-behaviour-composition)) — a
 script that needs its own reference reads it from config instead (`"self"`
 style key, §13.3).

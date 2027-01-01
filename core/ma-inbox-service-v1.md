@@ -71,13 +71,14 @@ in [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §2.4.
 
 Each message carries an `exp` field (Unix epoch seconds). Receivers:
 
-1. MUST discard messages whose `exp` has passed at the time of receipt. The
+1. MUST reject messages whose `exp` is absent or zero, and messages whose `exp`
+   is later than the maximum defined in
+   [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5.
+2. MUST discard messages whose `exp` has passed at the time of receipt. The
    30-second clock-skew allowance of
    [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5 applies.
-2. SHOULD prune persisted messages whose `exp` has passed on startup or
+3. SHOULD prune persisted messages whose `exp` has passed on startup or
    periodic maintenance.
-3. MUST treat `exp = 0` as never-expiring, and MUST treat an absent `exp` as
-   `0`.
 
 The sender-side default TTL is one hour: senders that do not choose an explicit
 expiry set `exp` to `now + 3600`, as defined in

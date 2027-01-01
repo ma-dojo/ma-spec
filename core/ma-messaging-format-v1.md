@@ -21,7 +21,7 @@ payloads between DID-identified actors.
 | Sender | `from` | string | Yes | DID or DID-URL of the sender. |
 | Recipient | `to` | string | Yes | DID-URL of the recipient, or the empty string for `application/vnd.ma.broadcast`. |
 | Created at | `createdAt` | integer | Yes | Unix epoch seconds (UTC). |
-| Expiry | `exp` | integer | Yes | Expiry as Unix epoch seconds. `0` = never expires. Senders that do not choose an explicit expiry MUST set `now + 3600`. |
+| Expiry | `exp` | integer | Yes | Expiry as Unix epoch seconds. MUST be greater than zero and MUST NOT exceed the receiver's maximum (`now + 86 400`, see §5). Senders that do not choose an explicit expiry MUST set `now + 3600`. |
 | Content type | `contentType` | string | Yes | MIME type of the decoded payload (e.g. `text/plain`). |
 | Reply to | `replyTo` | string | No | `id` of the message being replied to. Absence means this is not a reply. |
 | Content | `content` | bytes | Yes | Multicodec-prefixed payload. First bytes are a varint codec identifier; `0x00` (identity) means the payload follows verbatim. |
@@ -30,9 +30,8 @@ payloads between DID-identified actors.
 Receivers MUST reject messages with an unrecognised `protocol` value.
 
 `to` and `exp` are always serialised. A message that omits `to` is malformed
-and MUST be rejected. A message that omits `exp` MUST be treated as `exp = 0`
-(never expires): the `now + 3600` default is a sender-side default, not a
-decoder-side one.
+and MUST be rejected. A message whose `exp` is absent or zero MUST be
+rejected: there is no never-expiring message.
 
 For point-to-point messages `to` MUST be a valid `did:ma` DID-URL as defined by
 the `did:ma` method specification; for `application/vnd.ma.broadcast` it MUST be
@@ -164,7 +163,7 @@ Messages are signed with the sender's ML-DSA-65 assertion method key
 1. Copy all message fields into a `Headers` structure.
 1. Set `contentHash` to the BLAKE3 hash of `content`.
 1. Set `signature` to an empty byte array.
-1. Serialize `Headers` to CBOR (RFC 8949).
+1. Serialize `Headers` to CBOR in deterministic encoding (§6).
 1. Sign the serialised unsigned header bytes with the sender's ML-DSA-65 private key.
 1. Set `signature` on both `Headers` and `Message` to the raw 3309-byte signature.
 
@@ -176,15 +175,17 @@ Messages are signed with the sender's ML-DSA-65 assertion method key
 1. Extract the assertion method public key.
 1. Copy the message headers, clear `signature`, and set `contentHash` to the
    BLAKE3 hash of `content`.
-1. Serialize the unsigned headers to CBOR.
+1. Serialize the unsigned headers to CBOR in deterministic encoding (§6).
 1. Verify the raw 3309-byte ML-DSA-65 signature against those serialised header
    bytes and the public key.
-1. Verify that `createdAt` is within the acceptable clock window (see §5).
 
 Step 3 recomputes `contentHash` from the received `content`, so the signature
 binds the content through that hash. A receiver MAY additionally reject a
 message whose received `Headers.contentHash` disagrees with the recomputed
 value.
+
+Verification is independent of the clock: freshness, expiry bounds and replay
+are separate receiver checks (§5).
 
 ## 4. Encryption
 
@@ -244,36 +245,47 @@ re-encrypting it. The authenticated `from` value MUST remain unchanged.
 1. Decrypt headers and content with XChaCha20-Poly1305.
 1. Verify the decrypted message as in §3.2.
 
-## 5. Replay Protection
+## 5. Freshness and Replay Protection
 
-Receivers SHOULD maintain a sliding-window replay guard.
+Receivers MUST validate message freshness and MUST maintain a replay guard.
 
 | Parameter | Default | Description |
 |---|---|---|
-| Retention window | 120 s | How long message IDs are remembered. |
 | Clock skew | 30 s | Maximum permitted sender/receiver clock difference. |
-| Default exp | `now + 3 600 s` | Set by senders that do not choose an explicit expiry (§1.1). Receivers treat an absent or zero `exp` as never-expiring. |
+| Default exp | `now + 3 600 s` | Set by senders that do not choose an explicit expiry (§1.1). |
+| Maximum exp | `now + 86 400 s` | A later `exp` (plus the skew allowance) MUST be rejected. |
+| Minimum retention | 120 s | Shortest time a message ID is remembered. |
 
 Algorithm:
 
 1. Reject if `createdAt > now + skew`.
-1. If `exp != 0`, reject if `now > exp + skew`.
-1. Reject if `id` was seen within the retention window.
-1. Otherwise accept and record `id`.
+1. Reject if `exp` is absent or zero.
+1. Reject if `exp > now + max_ttl + skew`.
+1. Reject if `now > exp + skew`.
+1. Reject if `id` has been seen before.
+1. Otherwise accept and retain `id` at least until `exp + skew`.
+
+A message ID MUST NOT be forgotten before the message itself would be rejected
+as expired, so an accepted message cannot be replayed while it is still valid.
 
 ## 6. Wire Format
 
-All messages and envelopes are CBOR-encoded (RFC 8949) for transport.
+All messages and envelopes are CBOR-encoded (RFC 8949) for transport, in
+deterministic encoding (RFC 8949 §4.2.1): map keys sorted bytewise by their
+deterministic encodings — the same key order dag-cbor uses — and integers in
+their smallest form. Every implementation MUST produce identical bytes for the
+same message fields.
 
 Byte-valued fields — `content` and `signature` in a `Message`, `contentHash`
 and `signature` in `Headers`, and `mlKemCiphertext`, `encryptedContent` and
-`encryptedHeaders` in an `Envelope` — are CBOR byte strings (major type 2), not
-arrays of unsigned integers. The signature is computed over `Headers` encoded
-this way, so the encoding is normative for signature verification.
+`encryptedHeaders` in an `Envelope` — are CBOR byte strings (major type 2).
+The signature is computed over `Headers` encoded this way, so the encoding —
+including the key order — is normative for signature verification.
 
 ## References
 
 - [did:ma DID Document Format](../did-ma-spec-v1.1.md)
+- [Test Vectors](../test-vectors-v1.md)
 - [Inbox Service v1](ma-inbox-service-v1.md)
 - [IPFS Service v1](ma-ipfs-service-v1.md)
 - [CRUD Service v1](../runtime/crud-service-v1.md)
