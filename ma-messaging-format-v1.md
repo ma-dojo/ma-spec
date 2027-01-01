@@ -285,7 +285,7 @@ including the key order — is normative for signature verification.
 ## References
 
 - [did:ma DID Document Format](did-ma-spec-v1.1.md)
-- [Test Vectors](test-vectors-v1.md)
+- [Test Vectors](did-ma-test-vectors-v1.1.md)
 - [Inbox Service v1](core/ma-inbox-service-v1.md)
 - [IPFS Service v1](core/ma-ipfs-service-v1.md)
 - [CRUD Service v1](runtime/crud-service-v1.md)

@@ -1,4 +1,4 @@
-# Test Vectors: did:ma 1.1
+# did:ma Test Vectors
 
 **Version:** 1.1.0
 **Status:** Recommendation

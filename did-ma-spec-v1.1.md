@@ -712,7 +712,7 @@ specified in the companion documents in this repository — see
 ## Test Vectors
 
 Concrete key material, a signed DID document, a signed message and an encrypted
-envelope are given in [test-vectors-v1.md](test-vectors-v1.md).
+envelope are given in [did-ma-test-vectors-v1.1.md](did-ma-test-vectors-v1.1.md).
 
 ## Reference Implementation
 

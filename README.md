@@ -78,7 +78,7 @@ implementation must agree on.
 - [Messaging Format](ma-messaging-format-v1.md) — Signed CBOR message envelope,
   foundational message types (`vnd.ma.message`, `vnd.ma.broadcast`),
   encryption envelope, replay protection, correlation semantics.
-- [Test Vectors](test-vectors-v1.md) — Concrete seeds, a signed DID document, a
+- [Test Vectors](did-ma-test-vectors-v1.1.md) — Concrete seeds, a signed DID document, a
   signed message and an encrypted envelope, byte for byte.
 
 ### Core conventions — [core/](core/README.md)
