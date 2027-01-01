@@ -601,13 +601,12 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
   `keyAgreement` verification method (§2.3.4). ML-KEM-768 provides NIST
   security category 3.
 
-- **BLAKE3-256** is used for message content hashing, key derivation, and
-  content-addressing checks. BLAKE3 provides a 256-bit digest (128-bit
-  collision resistance) with performance advantages over SHA-256. Signed
-  inputs are domain-separated: document proofs prepend `ma:doc` and message
-  signatures prepend `ma:msg`
-  ([ma-messaging-format-v1.md](ma-messaging-format-v1.md) §3). ML-DSA-65
-  hashes its signed inputs internally per FIPS 204.
+- **BLAKE3-256** is the hash function used for content hashing and key
+  derivation in the `did:ma` ecosystem. BLAKE3 provides a 256-bit digest
+  (128-bit collision resistance) with performance advantages over SHA-256.
+  Document proofs are domain-separated: the signed input is `ma:doc` followed
+  by the dag-cbor payload (§2.4.1). ML-DSA-65 hashes its signed inputs
+  internally per FIPS 204.
 
 - The IPNS root key and IPNS record signatures are classical Ed25519 and are
   not post-quantum (see §5.5).
