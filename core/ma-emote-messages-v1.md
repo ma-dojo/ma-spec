@@ -1,7 +1,7 @@
 # Emote Message Type
 
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 
 ## Abstract
 
@@ -44,8 +44,8 @@ required to store it in a persistent mailbox.
 
 ## 3. Content Body
 
-The content body is a UTF-8 text string (`text/plain` content type RECOMMENDED)
-describing the action. The body MUST NOT include the sender's name — that is
+The content body is a UTF-8 text string (`contentType` `text/plain`
+RECOMMENDED) describing the action. The body MUST NOT include the sender's name — that is
 derived from the `from` field of the message and prepended by the receiver.
 
 ## 4. Delivery

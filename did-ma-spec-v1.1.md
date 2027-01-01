@@ -2,7 +2,7 @@
 
 **Method Name:** `ma`
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 **Authors:** Lars Bahner
 
 ## Abstract
@@ -84,8 +84,13 @@ In 1.1 the IPNS root key remains a classical Ed25519 key. IPNS does not yet
 provide a post-quantum name system, so the identifier's trust root is not
 post-quantum. This is a known residual risk, documented in §5.6.
 
-`did:ma` implementations MUST accept any valid IPNS Name string. The method-specific
-identifier is case-sensitive.
+Implementations MUST accept any IPNS Name that is a canonical CIDv1 string using
+the `libp2p-key` codec, encoded in base36lower (multibase prefix `k`), whose
+digest decodes to an Ed25519 libp2p public key, and MUST reject any other
+method-specific identifier with an `invalidDid` error. The method-specific
+identifier is case-sensitive, and only the canonical base36lower form is
+accepted: other multibase encodings of the same CID (for example `b`-prefixed
+base32) MUST be rejected.
 
 The ABNF definition for the `did:ma` identifier is:
 
@@ -141,11 +146,13 @@ did:ma:k51qzi5uqu5dj9807pbuod1pplf0vxh8m4lfy3ewl9qbm2s8dsf9ugdf9gedhr#alice
 
 ### 2.1 Context
 
-All `did:ma` DID documents MUST include the following `@context` value:
+All `did:ma` DID documents MUST use exactly the following `@context` value:
 
 ```json
 ["https://www.w3.org/ns/did/v1.1"]
 ```
+
+No additional context entries are permitted.
 
 ### 2.2 Document Structure
 
@@ -154,14 +161,14 @@ A `did:ma` DID document has the following properties:
 | Property             | Required | Description                                                                                                             |
 | -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `@context`           | Yes      | JSON-LD context. Always `["https://www.w3.org/ns/did/v1.1"]`.                                                          |
-| `id`                 | Yes      | The DID string, conforming to `did:ma:<method-specific-id>`.                                                            |
-| `controller`         | Yes      | DID string or array of DID strings that control this document. Controllers must have access to the IPNS private key.    |
+| `id`                 | Yes      | The bare DID string, conforming to `did:ma:<method-specific-id>` and carrying no fragment.                              |
+| `controller`         | Yes      | Non-empty array of bare DID strings (no fragments) that control this document. Controllers MUST have access to the IPNS private key. |
 | `verificationMethod` | Yes      | Array of verification method objects.                                                                                   |
-| `assertionMethod`    | Yes      | Array of DID URL strings referencing signing verification methods.                                                      |
-| `keyAgreement`       | Yes      | Array of DID URL strings referencing encryption verification methods.                                                   |
+| `assertionMethod`    | Yes      | Non-empty array of DID URL strings referencing signing verification methods (§2.3.3).                                   |
+| `keyAgreement`       | Yes      | Non-empty array of DID URL strings referencing encryption verification methods (§2.3.4).                                |
 | `proof`              | Yes      | Proof object containing the document signature.                                                                         |
-| `createdAt`          | Yes      | RFC 3339 UTC timestamp of initial document creation, with whole-second precision. Set once and never changed.           |
-| `updatedAt`          | Yes      | RFC 3339 UTC timestamp of the most recent update, with whole-second precision. Updated on every new publication.        |
+| `createdAt`          | Yes      | RFC 3339 UTC timestamp of initial document creation, formatted `YYYY-MM-DDTHH:MM:SSZ` (exactly 20 characters, `Z` suffix, no fractional seconds, no numeric offset). Set once and never changed. |
+| `updatedAt`          | Yes      | RFC 3339 UTC timestamp of the most recent update, formatted `YYYY-MM-DDTHH:MM:SSZ` (exactly 20 characters, `Z` suffix, no fractional seconds, no numeric offset). Updated on every new publication. |
 | `ma`                 | No       | Method-specific extension namespace. See `core/ma-did-ma-fields-v1.md`.                                                   |
 
 ### 2.3 Verification Methods
@@ -184,7 +191,7 @@ Each verification method in a `did:ma` document uses the `Multikey` type with
 | -------------------- | -------- | ---------------------------------------------------------------------- |
 | `id`                 | Yes      | DID URL identifying this verification method, including a fragment.    |
 | `type`               | Yes      | Always `"Multikey"`.                                                   |
-| `controller`         | Yes      | DID string identifying the controller of this key (per DID Core §5.2).|
+| `controller`         | Yes      | Bare DID string (no fragment) identifying the controller of this key (per DID Core §5.2). |
 | `publicKeyMultibase` | Yes      | Multibase-encoded public key (see section 2.3.2).                      |
 
 #### 2.3.2 Public Key Encoding
@@ -219,8 +226,10 @@ The assertion method is an ML-DSA-65 verification method used for:
 - Signing messages.
 - Verifying the authenticity of statements made by the DID subject.
 
-The `assertionMethod` property in the document is an array of DID URL strings
-referencing verification methods by their `id`.
+The `assertionMethod` property in the document is a non-empty array of DID URL
+strings referencing verification methods by their `id`. Every referenced `id`
+MUST exist in `verificationMethod`, and MUST be an ML-DSA-65 key (multicodec
+`0x1211`).
 
 #### 2.3.4 Key Agreement
 
@@ -229,8 +238,10 @@ The key agreement method is an ML-KEM-768 verification method used for:
 - ML-KEM-768 encapsulation and decapsulation (not ECDH).
 - Deriving shared secrets for encrypted messaging.
 
-The `keyAgreement` property in the document is an array of DID URL strings
-referencing verification methods by their `id`.
+The `keyAgreement` property in the document is a non-empty array of DID URL
+strings referencing verification methods by their `id`. Every referenced `id`
+MUST exist in `verificationMethod`, and MUST be an ML-KEM-768 key (multicodec
+`0x120c`).
 
 #### 2.3.5 Omitted Verification Relationships
 
@@ -267,7 +278,9 @@ following characteristics:
 
 1. **Signature algorithm:** ML-DSA-65 (FIPS 204).
 1. **Payload:** dag-cbor serialisation of the document with the `proof` field
-   cleared (set to default/empty `proofValue`).
+   present as an empty proof: all four proof properties (`type`,
+   `verificationMethod`, `proofPurpose`, `proofValue`) are present and set to
+   the empty string.
 1. **Hash function:** BLAKE3-256, producing a 32-byte digest of the dag-cbor payload.
 1. **Input to sign/verify:** The 32-byte BLAKE3 digest (not the raw dag-cbor bytes).
 1. **Signature encoding:** The raw ML-DSA-65 signature bytes (3309 bytes) are
@@ -306,8 +319,9 @@ following characteristics:
 
 #### 2.4.3 Signing Algorithm
 
-1. **Prepare the payload document:** Clone the document and set the `proof`
-   field to an empty proof (empty `proofValue`).
+1. **Prepare the payload document:** Clone the document and set `proof` to an
+   empty proof — an object whose `type`, `verificationMethod`, `proofPurpose`
+   and `proofValue` are all the empty string.
 
 1. **Serialize to dag-cbor:** Encode the payload document as dag-cbor
    (RFC 8949, deterministic encoding with lexicographically sorted map keys).
@@ -324,16 +338,19 @@ following characteristics:
 
 #### 2.4.4 Verification Algorithm
 
-1. **Extract the proof** from the document.
+1. **Extract the proof** from the document. The `type` MUST be
+   `MaMLDSASignature2026` and `proofPurpose` MUST be `assertionMethod`;
+   otherwise verification fails.
 1. **Locate the verification method** referenced by `proof.verificationMethod`
-   in the document's `verificationMethod` array.
+   in the document's `verificationMethod` array. The referenced method MUST also
+   be listed in `assertionMethod`; otherwise verification fails.
 
 1. **Decode the public key** from `publicKeyMultibase`: strip the multibase
    prefix, decode Base58Btc, strip the multicodec varint prefix (`0x1211`),
    yielding the raw ML-DSA-65 public key bytes.
 
-1. **Prepare the payload document:** Clone the document and set the `proof`
-   field to an empty proof.
+1. **Prepare the payload document:** Clone the document and set `proof` to an
+   empty proof, exactly as in §2.4.3.
 
 1. **Serialize** the payload to dag-cbor (sorted keys).
 1. **Hash** the dag-cbor bytes with BLAKE3-256.
@@ -384,8 +401,8 @@ The CBOR representation uses the same property names as the JSON representation.
 ### 2.6 Method-Specific Extensions Namespace
 
 All method-specific extensions MUST be placed under the top-level `ma` key in
-the DID document. No `did:ma`-specific fields are permitted outside this
-namespace.
+the DID document. No `did:ma`-specific fields other than those defined in §2.2
+(`createdAt`, `updatedAt`) are permitted outside this namespace.
 
 The concrete `ma` field schema is specified in `core/ma-did-ma-fields-v1.md`.
 
@@ -422,6 +439,8 @@ Base58Btc.
   "keyAgreement": [
     "did:ma:k51qzi5uqu5dj9807pbuod1pplf0vxh8m4lfy3ewl9qbm2s8dsf9ugdf9gedhr#encryption"
   ],
+  "createdAt": "2026-08-08T12:00:00Z",
+  "updatedAt": "2026-08-08T12:00:00Z",
   "proof": {
     "type": "MaMLDSASignature2026",
     "verificationMethod": "did:ma:k51qzi5uqu5dj9807pbuod1pplf0vxh8m4lfy3ewl9qbm2s8dsf9ugdf9gedhr#signing",
@@ -463,9 +482,11 @@ To create a `did:ma` identifier and its associated DID document:
 
    - An `assertionMethod` reference to the signing verification method.
    - A `keyAgreement` reference to the encryption verification method.
+   - `createdAt` and `updatedAt`, both set to the current UTC time.
 
 1. **Sign the document.** Create a proof of type `MaMLDSASignature2026`:
-   - Serialize the document without the proof field to dag-cbor (sorted keys).
+   - Serialize the payload document — the document with `proof` set to an empty
+     proof (§2.4.1) — to dag-cbor (sorted keys).
    - Compute the BLAKE3-256 hash of the dag-cbor payload.
    - Sign the hash with the ML-DSA-65 signing key.
    - Encode the raw 3309-byte signature as a multibase Base58Btc string,
@@ -489,9 +510,10 @@ To resolve a `did:ma` identifier to a DID document:
 1. **Deserialise** the dag-cbor payload into a DID document.
 1. **Verify the proof:**
    - Locate the verification method referenced by the proof's
-     `verificationMethod` field.
+     `verificationMethod` field; it MUST also be listed in `assertionMethod`.
 
-   - Serialize the document without the proof to dag-cbor (sorted keys).
+   - Serialize the payload document — the document with `proof` set to an empty
+     proof (§2.4.1) — to dag-cbor (sorted keys).
    - Compute the BLAKE3-256 hash of the dag-cbor payload.
    - Decode the multibase-encoded `proofValue` to the raw ML-DSA-65 signature
      bytes (no multicodec prefix).
@@ -507,7 +529,9 @@ To update a `did:ma` DID document:
 
 1. **Resolve** the current DID document as described in section 3.2.
 1. **Modify** the document fields as needed (e.g., add/remove verification
-   methods, update services, change controller).
+   methods, update services, change controller). `createdAt` MUST NOT change.
+
+1. **Update `updatedAt`** to the current UTC time, formatted as in §2.2.
 
 1. **Re-sign** the document by repeating the signing process from section 3.1,
    step 4.
@@ -529,11 +553,13 @@ To deactivate a `did:ma` identifier:
   longer resolves to a DID document.
 
 1. Alternatively, **publish a final deactivated document** before destroying the
-  IPNS key. A deactivated document MUST still be a conforming signed DID
-  document, but SHOULD contain no service endpoints and no active verification
-  relationships beyond the keys required to verify the final proof. Resolvers
-  that understand `did:ma` deactivation metadata SHOULD treat such a document as
-  deactivated and MUST NOT use it as an active service or verification document.
+  IPNS key. A deactivated document MUST still be a conforming, correctly signed
+  DID document whose proof verifies under §2.4.4, and SHOULD advertise no
+  service entries in `ma.services` (see
+  [core/ma-did-ma-fields-v1.md](core/ma-did-ma-fields-v1.md)), which leaves it
+  unreachable for messaging. The method defines no verifiable deactivation
+  flag: deactivation is the loss or destruction of the IPNS key and the name
+  record, so relying parties have to be informed out of band.
 
    Deactivation is effectively irreversible if the IPNS key is destroyed.
 
@@ -569,8 +595,8 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
   messaging. ML-KEM-768 provides NIST security category 3.
 
 - **BLAKE3-256** is used as the hash function for document payloads, message
-  content hashing, and key derivation. BLAKE3 provides 256-bit security with
-  performance advantages over SHA-256.
+  content hashing, and key derivation. BLAKE3 provides a 256-bit digest
+  (128-bit collision resistance) with performance advantages over SHA-256.
 
 - **XChaCha20-Poly1305** is used for authenticated encryption of message content
   in envelopes.
@@ -622,7 +648,7 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
   WebRTC, relay-based).
 
 - IPNS resolution depends on the security of the IPFS network and the DHT.
-  Resolvers should verify IPNS record signatures.
+  Resolvers SHOULD verify IPNS record signatures.
 
 ### 5.6 Residual Risks
 
@@ -700,8 +726,8 @@ optional operational hints (e.g., language preference, transport capabilities).
 The `did:ma` method is the identity layer for the 間 actor framework.
 Messaging, service protocols, runtime behaviour, and access control are
 specified in the companion documents in this repository — see
-[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) to start, or browse the `ma-*`
-files alongside this one.
+[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) to start, or browse
+[core/](core/README.md) and [runtime/](runtime/README.md).
 
 ## Reference Implementation
 
@@ -718,6 +744,7 @@ files alongside this one.
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
 - [FIPS 203 — ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
 - [BLAKE3](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)
-- [XChaCha20-Poly1305](https://www.rfc-editor.org/rfc/rfc8439)
+- [XChaCha and AEAD_XChaCha20_Poly1305](https://datatracker.ietf.org/doc/draft-irtf-cfrg-xchacha/)
+- [ChaCha20-Poly1305 (RFC 8439)](https://www.rfc-editor.org/rfc/rfc8439)
 - [CBOR (RFC 8949)](https://www.rfc-editor.org/rfc/rfc8949)
-- Alan Kay, *"The Computer Revolution Hasn't Happened Yet"*, OOPSLA 1997 Keynote. <https://youtu.be/oKg1hTOQXoY?t=2286>
+- Alan Kay, *"The Computer Revolution Hasn't Happened Yet"*, OOPSLA 1997 Keynote. <https://youtu.be/oKg1hTOQXoY?t=2287>

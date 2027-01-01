@@ -1,6 +1,6 @@
 # Inbox Service Protocol
 
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Status:** Recommendation
 
 ## Abstract
@@ -17,8 +17,10 @@ messages.
 ## 1. Service Protocol
 
 `/ma/inbox/0.0.1` is the general-purpose message delivery channel. It accepts
-any signed, well-formed `application/vnd.ma.*` message or `text/plain` payload
-that the receiver chooses to handle.
+any signed, well-formed `application/vnd.ma.*` message that the receiver
+chooses to handle. Payload encoding is described by the message's `contentType`
+field ([ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1); `text/plain`
+is a `contentType` value, never a message `type`.
 
 Service-specific protocols (`/ma/crud/0.0.1`,
 `/ma/ipfs/0.0.1`) carry their own message types and MUST NOT be delivered via
@@ -29,17 +31,18 @@ this service.
 | Type | Encryption | Notes |
 | --- | --- | --- |
 | `application/vnd.ma.message` | Required | Generic point-to-point envelope |
-| `application/vnd.ma.broadcast` | Forbidden | Signed broadcast; `to` SHOULD be absent |
+| `application/vnd.ma.broadcast` | Forbidden | Signed broadcast; `to` MUST be the empty string |
 | `application/vnd.ma.chat` | Required | Ephemeral real-time message; see [ma-chat-messages-v1.md](ma-chat-messages-v1.md) |
 | `application/vnd.ma.emote` | Required | Emote/action message; see [ma-emote-messages-v1.md](ma-emote-messages-v1.md) |
-| `text/plain` | Required | Raw UTF-8 text; no semantic beyond human-readable content |
 
-Additional `application/vnd.ma.*` types defined by messaging profiles (under
-`messaging/`) are delivered via this service unless their specification
-explicitly assigns them to a different protocol.
+Additional `application/vnd.ma.*` types defined by profiles (see
+[ma-messaging-format-v1.md](ma-messaging-format-v1.md) §2.2) are delivered via
+this service unless their specification explicitly assigns them to a different
+protocol.
 
 Receivers MUST reject messages whose `type` belongs to another service
-(e.g. `application/vnd.ma.crud.request`, `application/vnd.ma.crud.reply`).
+(e.g. `application/vnd.ma.crud.request`, `application/vnd.ma.crud.reply`);
+rejection is silent — the message is dropped and no error reply is sent (§6).
 
 ## 3. Delivery Semantics
 
@@ -68,18 +71,24 @@ in [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §2.4.
 
 Each message carries an `exp` field (Unix epoch seconds). Receivers:
 
-1. MUST discard messages whose `exp` has passed at the time of receipt.
+1. MUST discard messages whose `exp` has passed at the time of receipt. The
+   30-second clock-skew allowance of
+   [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5 applies.
 2. SHOULD prune persisted messages whose `exp` has passed on startup or
    periodic maintenance.
-3. MUST treat `exp = 0` as never-expiring.
+3. MUST treat `exp = 0` as never-expiring, and MUST treat an absent `exp` as
+   `0`.
 
-The default TTL is one hour (`now + 3600`), as defined in
+The sender-side default TTL is one hour: senders that do not choose an explicit
+expiry set `exp` to `now + 3600`, as defined in
 [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1.
 
 ## 5. Access Control
 
 Receivers MAY apply an ACL (see [ma-acl-v1.md](ma-acl-v1.md))
-to incoming messages using the `inbox` capability. Replies (`replyTo` set)
+to incoming messages using the `inbox` capability. The reference runtime does
+not enforce this gate — see
+[runtime-v1.md](../runtime/runtime-v1.md) §12.3. Replies (`replyTo` set)
 SHOULD bypass ACL checks — they are correlated responses, not unsolicited
 messages.
 

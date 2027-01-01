@@ -34,6 +34,8 @@ other implementations can render them.
 | [ma-emote-messages-v1.md](ma-emote-messages-v1.md) | `application/vnd.ma.emote` — third-person action text (IRC */me*). |
 | [ma-acl-v1.md](ma-acl-v1.md) | Capability-based ACL model with deny-wins semantics, shared by all services. |
 
+All documents in this directory are Version 1.1.0, Status Recommendation.
+
 ## Intended audience
 
 - **Client developers** building anything that talks to ma actors:

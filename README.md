@@ -75,7 +75,7 @@ implementation must agree on.
   proof type (ML-DSA-65 over BLAKE3), dag-cbor serialisation,
   CRUD operations, verifiable data registry, security and privacy considerations.
 - [Messaging Format](core/ma-messaging-format-v1.md) — Signed CBOR message envelope,
-  foundational message types (`vnd.ma.doc`, `vnd.ma.broadcast`, `vnd.ma.message`),
+  foundational message types (`vnd.ma.message`, `vnd.ma.broadcast`),
   encryption envelope, replay protection, correlation semantics.
 
 ### Core conventions — [core/](core/README.md)
@@ -97,7 +97,7 @@ See [zscheme/README.md](zscheme/README.md).
 
 ## Status
 
-Version 1.1.0 Draft. Prepared for W3C DID method
+Version 1.1.0 Recommendation. Prepared for W3C DID method
 registration review.
 
 Aligned with W3C DID v1.1 (`@context`, media type, `Multikey` naming).

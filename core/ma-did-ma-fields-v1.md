@@ -1,7 +1,7 @@
 # did:ma Field Extensions Format (Core)
 
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 
 ## Abstract
 
@@ -57,8 +57,9 @@ document without services is valid but unreachable.
 - `/ma/inbox/0.0.1` — point-to-point messaging and actor verb dispatch.
   Accepts `application/vnd.ma.message`, `application/vnd.ma.chat`,
   `application/vnd.ma.emote`, and `application/vnd.ma.broadcast`. Messages with
-  any other message type MUST be rejected. Senders have no guarantee the
-  receiving entity reads incoming messages.
+  any other message type MUST be rejected — dropped silently, with no error
+  reply (see [ma-inbox-service-v1.md](ma-inbox-service-v1.md) §6). Senders have
+  no guarantee the receiving entity reads incoming messages.
 - `/ma/crud/0.0.1` — structured runtime management. Exclusively accepts
   `application/vnd.ma.crud.request` (request) and `application/vnd.ma.crud.reply` (reply).
   Messages with any other message type MUST be rejected. See
@@ -116,7 +117,7 @@ A conforming implementation MUST:
    `application/vnd.ma.message`, `application/vnd.ma.broadcast`,
    `application/vnd.ma.chat`, or `application/vnd.ma.emote`.
 4. Drop silently any message addressed to a protocol not advertised by the
-   target entity (§2.4).
+   target entity (§2.2; see [ma-inbox-service-v1.md](ma-inbox-service-v1.md) §6).
 
 A conforming implementation SHOULD:
 

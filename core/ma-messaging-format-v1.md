@@ -1,7 +1,7 @@
 # Messaging Format: did:ma
 
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 
 ## Abstract
 
@@ -19,9 +19,9 @@ payloads between DID-identified actors.
 | Protocol | `protocol` | string | Yes | Always `"/ma/0.1.0"`. |
 | Type | `type` | string | Yes | Message category. See §2. |
 | Sender | `from` | string | Yes | DID or DID-URL of the sender. |
-| Recipient | `to` | string | No | DID-URL of the recipient. MAY be omitted for broadcasts. |
+| Recipient | `to` | string | Yes | DID-URL of the recipient, or the empty string for `application/vnd.ma.broadcast`. |
 | Created at | `createdAt` | integer | Yes | Unix epoch seconds (UTC). |
-| Expiry | `exp` | integer | No | Expiry as Unix epoch seconds. `0` = never expires. Default `now + 3600`. |
+| Expiry | `exp` | integer | Yes | Expiry as Unix epoch seconds. `0` = never expires. Senders that do not choose an explicit expiry MUST set `now + 3600`. |
 | Content type | `contentType` | string | Yes | MIME type of the decoded payload (e.g. `text/plain`). |
 | Reply to | `replyTo` | string | No | `id` of the message being replied to. Absence means this is not a reply. |
 | Content | `content` | bytes | Yes | Multicodec-prefixed payload. First bytes are a varint codec identifier; `0x00` (identity) means the payload follows verbatim. |
@@ -29,8 +29,14 @@ payloads between DID-identified actors.
 
 Receivers MUST reject messages with an unrecognised `protocol` value.
 
-When `to` is present it MUST be a valid `did:ma` DID-URL as defined by the
-`did:ma` method specification. Both a bare DID (`did:ma:<id>`) and a DID URL
+`to` and `exp` are always serialised. A message that omits `to` is malformed
+and MUST be rejected. A message that omits `exp` MUST be treated as `exp = 0`
+(never expires): the `now + 3600` default is a sender-side default, not a
+decoder-side one.
+
+For point-to-point messages `to` MUST be a valid `did:ma` DID-URL as defined by
+the `did:ma` method specification; for `application/vnd.ma.broadcast` it MUST be
+the empty string. Both a bare DID (`did:ma:<id>`) and a DID URL
 with a fragment (`did:ma:<id>#<fragment>`) are valid recipient addresses. Bare
 fragments (`#room`, `room`) are not DID URLs and MUST be rejected. A runtime MAY
 internally recognise that a recipient DID-URL uses its own base DID and dispatch
@@ -79,7 +85,7 @@ The `type` field determines routing and delivery semantics.
 Rules:
 
 1. `application/vnd.ma.message` MUST be transmitted as an encrypted envelope (§4). Receivers MUST reject unencrypted instances.
-1. `application/vnd.ma.broadcast` MUST NOT be encrypted. Receivers MUST reject encrypted instances. The `to` field SHOULD be empty.
+1. `application/vnd.ma.broadcast` MUST NOT be encrypted. Receivers MUST reject encrypted instances. `to` MUST be present and MUST be the empty string `""`; a broadcast with a non-empty `to` MUST be rejected.
 1. Senders MUST use the most specific applicable type. `application/vnd.ma.message` is the fallback of last resort.
 
 ### 2.2 Extension Types
@@ -110,10 +116,22 @@ are defined across 間 protocols:
 | `application/cbor` | Any | Arbitrary CBOR value. |
 | `text/plain` | Inbox, chat, emote | UTF-8 text. |
 | `application/vnd.ma.term` | Inbox, CRUD | CBOR term — either a bare atom (e.g. `:ok`, `:pong`) or a tuple (CBOR array whose first element is a dispatchable atom, e.g. `[:ok, data]`, `[:error, reason]`). See §2.4 and the CRUD service spec for the defined atoms. |
+| `application/vnd.ma.term+cbor` | CRUD, runtime | Raw CBOR payload that is not a term — for example a serialised node record or a list of names. |
+| `application/vnd.ma.term+yaml` | CRUD, runtime | A single CBOR text string containing a UTF-8 YAML document, used for inline configuration values. |
 | `application/vnd.ipld.dag-cbor` | Documents, entity nodes | IPLD DAG-CBOR. |
 
 `contentType` carries semantic meaning; it MUST NOT be substituted with a
 codec label. Receivers MUST use `contentType` to interpret the decoded payload.
+
+The multicodec prefix in `content` is derived from `contentType`:
+
+| `contentType` | Multicodec prefix in `content` |
+|---|---|
+| `application/vnd.ipld.dag-cbor` | `dag-cbor` (`0x71`) |
+| `application/cbor`, `application/vnd.ma.term` | `cbor` (`0x51`) |
+| any other value, including `text/plain` | `identity` (`0x00`) |
+
+Receivers MUST strip the varint prefix before interpreting the payload.
 
 ### 2.4 Term Format (`application/vnd.ma.term`)
 
@@ -152,14 +170,21 @@ Messages are signed with the sender's ML-DSA-65 assertion method key
 
 ### 3.2 Verification
 
-1. Resolve the sender's DID document from `from`.
+1. Resolve the sender's DID document from `from`. Its `id` MUST equal the base
+   DID of `from` (the DID with any fragment stripped); otherwise the message
+   MUST be rejected.
 1. Extract the assertion method public key.
-1. Copy the message headers and clear `signature`.
+1. Copy the message headers, clear `signature`, and set `contentHash` to the
+   BLAKE3 hash of `content`.
 1. Serialize the unsigned headers to CBOR.
 1. Verify the raw 3309-byte ML-DSA-65 signature against those serialised header
    bytes and the public key.
-1. Verify that `contentHash` equals the BLAKE3 hash of `content`.
 1. Verify that `createdAt` is within the acceptable clock window (see §5).
+
+Step 3 recomputes `contentHash` from the received `content`, so the signature
+binds the content through that hash. A receiver MAY additionally reject a
+message whose received `Headers.contentHash` disagrees with the recomputed
+value.
 
 ## 4. Encryption
 
@@ -178,7 +203,8 @@ both headers and content.
 ### 4.2 Encryption
 
 1. Perform ML-KEM-768 encapsulation with the recipient's `keyAgreement` public key → `(mlKemCiphertext, sharedSecret)`, where the shared secret is 32 bytes.
-1. Derive two 32-byte symmetric keys via BLAKE3 key derivation:
+1. Derive two 32-byte symmetric keys with the BLAKE3 key derivation function
+   (`derive_key`) over the shared secret:
    - Content key: context `"/ma/0.1.0"`
    - Headers key: context `"ma"`
 1. For each of `content` and serialised `Headers`: generate a random 24-byte nonce, encrypt with XChaCha20-Poly1305, store as `nonce || ciphertext`.
@@ -222,7 +248,7 @@ Receivers SHOULD maintain a sliding-window replay guard.
 |---|---|---|
 | Retention window | 120 s | How long message IDs are remembered. |
 | Clock skew | 30 s | Maximum permitted sender/receiver clock difference. |
-| Default exp | `now + 3 600 s` | Applied when `exp` is absent. |
+| Default exp | `now + 3 600 s` | Set by senders that do not choose an explicit expiry (§1.1). Receivers treat an absent or zero `exp` as never-expiring. |
 
 Algorithm:
 
@@ -245,7 +271,8 @@ All messages and envelopes are CBOR-encoded (RFC 8949) for transport.
 - [RFC 8949 — CBOR](https://www.rfc-editor.org/rfc/rfc8949)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
 - [FIPS 203 — ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
-- [RFC 8439 — ChaCha20-Poly1305](https://www.rfc-editor.org/rfc/rfc8439)
+- [XChaCha and AEAD_XChaCha20_Poly1305](https://datatracker.ietf.org/doc/draft-irtf-cfrg-xchacha/)
+- [ChaCha20-Poly1305 (RFC 8439)](https://www.rfc-editor.org/rfc/rfc8439)
 - [BLAKE3](https://github.com/BLAKE3-team/BLAKE3-specs/blob/master/blake3.pdf)
 - [Multicodec table](https://github.com/multiformats/multicodec/blob/master/table.csv)
 - [nanoid](https://github.com/ai/nanoid)

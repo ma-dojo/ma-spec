@@ -1,7 +1,7 @@
 # IPFS Service Protocol (Core)
 
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 
 ## Abstract
 
@@ -35,6 +35,10 @@ Replies are always returned on the **sender's `/ma/inbox/0.0.1` service**, not
 on `/ma/ipfs/0.0.1`. The reply MUST set `replyTo` to the `id` of the
 originating request message.
 
+Request payloads are CBOR maps whose field names are snake_case, unlike the
+camelCase field names of the enclosing message envelope (see
+[ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1).
+
 ## 2. Message Types
 
 ### 2.1 `application/vnd.ma.identity.publish.request`
@@ -67,7 +71,7 @@ The payload is a CBOR map:
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `document` | bytes | Yes | IPLD dag-cbor encoded, ML-DSA-65-signed DID document. |
-| `ipns_secret_key` | bytes | Yes | Raw 32-byte Ed25519 IPNS seed. IPNS remains Ed25519; this key is independent of the document's ML-DSA-65 and ML-KEM-768 keys. MUST be zeroized by the receiver immediately after use. |
+| `ipns_secret_key` | bytes | Yes | Raw 32-byte Ed25519 IPNS seed. MUST be exactly 32 bytes; a request with a key of any other length MUST be rejected before any Kubo call. IPNS remains Ed25519; this key is independent of the document's ML-DSA-65 and ML-KEM-768 keys. MUST be zeroized by the receiver immediately after use. |
 
 The receiving endpoint MUST:
 

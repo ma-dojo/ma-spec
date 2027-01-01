@@ -1,6 +1,6 @@
 # ACL and Capabilities Model
 
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Status:** Recommendation
 
 ## Abstract
@@ -23,9 +23,12 @@ can perform is guarded by a named capability string. Access control is
 expressed as an `AclMap` — a flat YAML object mapping principals (or the
 wildcard `*`) to their allowed capabilities.
 
-**Deny always wins.** An explicit `null` value for any principal overrides
-every allow, including the wildcard. An empty or missing ACL denies
-everyone.
+**Deny always wins.** An explicit `null` value for a principal overrides any
+allow that principal holds and any wildcard allow; in the evaluation order of
+§7, an explicit deny for the caller's own principal terminates evaluation
+immediately. Group deny entries are evaluated in the group pass (§7 step 4),
+which runs after the direct, local-actor, and wildcard steps. An empty or
+missing ACL denies everyone.
 
 ---
 
@@ -139,7 +142,7 @@ names (see [runtime-v1.md §15](../runtime/runtime-v1.md)).
 | `"ipfs"` | Transport | May send `application/vnd.ma.ipfs.request` (generic content storage) via `/ma/ipfs/0.0.1` |
 | `"identity-publish"` | Transport | May send `application/vnd.ma.identity.publish.request` (delegated DID-document publishing) via `/ma/ipfs/0.0.1`. Independent of `"ipfs"` — granting one does not grant the other; see [ma-ipfs-service-v1.md §4.2](ma-ipfs-service-v1.md). |
 | `"crud"` | Transport | May call `/ma/crud/0.0.1` |
-
+| `"acl"` | Any | May read or modify ACL documents |
 | `"read"` | CRUD | Read entities and config |
 | `"create"` | CRUD | Generic create permission |
 | `"update"` | CRUD | Update existing entities |

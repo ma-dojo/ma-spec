@@ -1,7 +1,7 @@
 # Chat Message Type
 
 **Version:** 1.1.0
-**Status:** Draft
+**Status:** Recommendation
 
 ## Abstract
 
@@ -41,9 +41,10 @@ MUST NOT use it for messages that require durable delivery.
 
 ## 3. Content Body
 
-The content body is an arbitrary byte sequence. The inner `content-type` field
-of the message (distinct from the outer message type) determines how the body
-is interpreted. `text/plain` is RECOMMENDED for free-form chat text.
+The content body is an arbitrary byte sequence. The `contentType` field of the
+message (distinct from the message `type`, see
+[ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1) determines how the
+body is interpreted. `text/plain` is RECOMMENDED for free-form chat text.
 
 ## 4. Delivery
 
