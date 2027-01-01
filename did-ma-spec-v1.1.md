@@ -747,7 +747,7 @@ envelope are given in [did-ma-test-vectors-v1.1.md](did-ma-test-vectors-v1.1.md)
 
 ## Reference Implementation
 
-- [rust-ma-core](https://github.com/bahner/rust-ma-core) — Rust implementation of the `did:ma` method, DID document handling, message format, and transport layer.
+- [rust-ma-core](https://github.com/ma-dojo/rust-ma-core) — Rust implementation of the `did:ma` method, DID document handling, message format, and transport layer.
 
 ## References
 

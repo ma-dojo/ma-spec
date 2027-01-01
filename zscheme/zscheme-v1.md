@@ -24,7 +24,7 @@ may traverse iroh QUIC transport to remote `did:ma:` actors.
 
 This specification is aimed at implementors of ma-compatible clients and
 tooling. For user documentation see the HANDBOOK and REFERENCE in the
-[zscheme repository](https://github.com/bahner/zscheme).
+[zscheme repository](https://github.com/ma-dojo/zscheme).
 
 Companion documents:
 
@@ -762,7 +762,7 @@ nothing about DIDs, actors, or the ma network.
 
 The library is distributed as a document. The canonical published CID is
 recorded in `lib/.z.scheme.cid` in the
-[zscheme repository](https://github.com/bahner/zscheme).
+[zscheme repository](https://github.com/ma-dojo/zscheme).
 
 Load with:
 
@@ -899,4 +899,4 @@ must be synchronous.
   Scheme", 2013. <https://small.r7rs.org/>
 - [MA-CORE] ma-core Rust crate. <https://crates.io/crates/ma-core>
 - [STDLIB] zscheme standard library, HANDBOOK, and REFERENCE.
-  <https://github.com/bahner/zscheme>
+  <https://github.com/ma-dojo/zscheme>

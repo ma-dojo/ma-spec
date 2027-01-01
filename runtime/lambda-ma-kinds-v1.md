@@ -1150,7 +1150,7 @@ argument (for example `:narrate` or `:narrate-to`). Automatic counters are keyed
 by the room's event names verbatim (`:arrive`, `:leave`, `:say`, `:emote`,
 `:dig`, `:fill`). The full rule semantics, template expressions, random rules,
 and room-narration rules live in the lambda-ma
-[`actors/trigger.md`](https://github.com/bahner/lambda-ma/blob/main/actors/trigger.md).
+[`actors/trigger.md`](https://github.com/ma-dojo/lambda-ma/blob/main/actors/trigger.md).
 
 ### 10.5 Notes and invariants
 
@@ -1285,7 +1285,7 @@ The item's live placement algorithm is in [lambda-ma-v1.md](lambda-ma-v1.md)
 - Changing item presentation props re-announces every item ctx to its committed
   parent.
 - Reference actor details and examples live in the lambda-ma
-  [REFERENCE](https://github.com/bahner/lambda-ma/blob/main/REFERENCE.md).
+  [REFERENCE](https://github.com/ma-dojo/lambda-ma/blob/main/REFERENCE.md).
 
 ---
 
