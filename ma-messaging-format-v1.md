@@ -9,6 +9,16 @@ This document specifies the wire message format for the `did:ma` method.
 Messages are signed CBOR structures carrying typed, optionally encrypted
 payloads between DID-identified actors.
 
+## Conformance
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+"SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this
+document are to be interpreted as described in
+[RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
+
+A conformant implementation is one that implements all MUST and MUST NOT
+requirements defined in this specification.
+
 ## 1. Message Structure
 
 ### 1.1 Fields
@@ -16,7 +26,7 @@ payloads between DID-identified actors.
 | Field | Key | Type | Req | Description |
 |---|---|---|---|---|
 | Identifier | `id` | string | Yes | Unique message ID (nanoid: `[A-Za-z0-9_-]`). |
-| Protocol | `protocol` | string | Yes | Always `"/ma/0.1.0"`. |
+| Protocol | `protocol` | string | Yes | Always `"/ma/1.1.0"`. |
 | Type | `type` | string | Yes | Message category. See §2. |
 | Sender | `from` | string | Yes | DID or DID-URL of the sender. |
 | Recipient | `to` | string | Yes | DID-URL of the recipient, or the empty string for `application/vnd.ma.broadcast`. |
@@ -25,7 +35,7 @@ payloads between DID-identified actors.
 | Content type | `contentType` | string | Yes | MIME type of the decoded payload (e.g. `text/plain`). |
 | Reply to | `replyTo` | string | No | `id` of the message being replied to. Absence means this is not a reply. |
 | Content | `content` | bytes | Yes | Multicodec-prefixed payload. First bytes are a varint codec identifier; `0x00` (identity) means the payload follows verbatim. |
-| Signature | `signature` | bytes | Yes | Raw 3309-byte ML-DSA-65 signature over the unsigned headers. |
+| Signature | `signature` | bytes | Yes | Raw 3309-byte ML-DSA-65 signature over `ma:msg` followed by the canonical unsigned headers (§3). |
 
 Receivers MUST reject messages with an unrecognised `protocol` value.
 
@@ -91,7 +101,9 @@ Rules:
 
 Extension services define additional `application/vnd.ma.*` types in separate
 documents. All protocol-owned message types use the `application/vnd.ma.*`
-media type tree.
+media type tree. These media types are not registered with IANA; they occupy
+the vendor tree namespace and are defined by this specification and its
+companion documents.
 
 | Type | Service | Specification |
 |---|---|---|
@@ -156,7 +168,7 @@ Reply conventions for actor messages delivered via `/ma/inbox/0.0.1`:
 ## 3. Signing
 
 Messages are signed with the sender's ML-DSA-65 assertion method key
-(see [did:ma DID Document Format](did-ma-spec-v1.1.md) §3–4).
+(see [did:ma DID Document Format](did-ma-spec-v1.1.md) §2.3.3).
 
 ### 3.1 Signing
 
@@ -164,8 +176,12 @@ Messages are signed with the sender's ML-DSA-65 assertion method key
 1. Set `contentHash` to the BLAKE3 hash of `content`.
 1. Set `signature` to an empty byte array.
 1. Serialize `Headers` to CBOR in deterministic encoding (§6).
-1. Sign the serialised unsigned header bytes with the sender's ML-DSA-65 private key.
+1. Prepend the ASCII label `ma:msg` to the serialised unsigned header bytes.
+1. Sign the labelled bytes with the sender's ML-DSA-65 private key.
 1. Set `signature` on both `Headers` and `Message` to the raw 3309-byte signature.
+
+The label `ma:msg` separates message signatures from DID document proofs,
+which use `ma:doc` (§2.4 of [did-ma-spec-v1.1.md](did-ma-spec-v1.1.md)).
 
 ### 3.2 Verification
 
@@ -176,8 +192,9 @@ Messages are signed with the sender's ML-DSA-65 assertion method key
 1. Copy the message headers, clear `signature`, and set `contentHash` to the
    BLAKE3 hash of `content`.
 1. Serialize the unsigned headers to CBOR in deterministic encoding (§6).
-1. Verify the raw 3309-byte ML-DSA-65 signature against those serialised header
-   bytes and the public key.
+1. Prepend the ASCII label `ma:msg` to the serialised unsigned header bytes.
+1. Verify the raw 3309-byte ML-DSA-65 signature against the labelled bytes
+   and the public key.
 
 Step 3 recomputes `contentHash` from the received `content`, so the signature
 binds the content through that hash. A receiver MAY additionally reject a
@@ -206,7 +223,7 @@ both headers and content.
 1. Perform ML-KEM-768 encapsulation with the recipient's `keyAgreement` public key → `(mlKemCiphertext, sharedSecret)`, where the shared secret is 32 bytes.
 1. Derive two 32-byte symmetric keys with the BLAKE3 key derivation function
    (`derive_key`) over the shared secret:
-   - Content key: context `"/ma/0.1.0"`
+   - Content key: context `"/ma/1.1.0"`
    - Headers key: context `"ma"`
 1. For each of `content` and serialised `Headers`: generate a random 24-byte nonce, encrypt with XChaCha20-Poly1305, store as `nonce || ciphertext`.
 1. Serialize the envelope to CBOR.
@@ -279,8 +296,56 @@ same message fields.
 Byte-valued fields — `content` and `signature` in a `Message`, `contentHash`
 and `signature` in `Headers`, and `mlKemCiphertext`, `encryptedContent` and
 `encryptedHeaders` in an `Envelope` — are CBOR byte strings (major type 2).
-The signature is computed over `Headers` encoded this way, so the encoding —
-including the key order — is normative for signature verification.
+The signature is computed over `ma:msg` followed by `Headers` encoded this
+way, so the encoding — including the key order — is normative for signature
+verification.
+
+## 7. Security Considerations
+
+- **No forward secrecy:** Encrypted messages are addressed to the recipient's
+  long-term `keyAgreement` key from the DID document. Compromise of the
+  ML-KEM-768 decapsulation key decrypts recorded and future envelopes until
+  the key is rotated. A session protocol with ephemeral keys and a ratchet can
+  be layered on top using its own message types
+  ([did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) §5.5).
+
+- **Recipient selection:** An `Envelope` carries no recipient identifier.
+  Receivers identify envelopes addressed to them by attempting ML-KEM-768
+  decapsulation with their own keys, so a node that accepts envelopes from
+  arbitrary sources can be made to perform trial decapsulation work.
+  Implementations SHOULD bound the number of keys tried per envelope and MAY
+  restrict or rate-limit envelope sources.
+
+- **Replay guard storage:** Retention to `exp + skew` together with the expiry
+  ceiling (`now + 86 400` plus skew, §5) bounds the set of message IDs a
+  receiver must retain. An accepted message cannot be replayed while it is
+  valid; implementations can evict IDs once the message would be rejected as
+  expired.
+
+- **Identifiers are not secrets:** `id` uniqueness supports correlation and
+  replay checks (§1.3, §5). It is not an authentication token; authenticity
+  comes from the ML-DSA-65 signature verified against the sender's DID
+  document.
+
+- **Domain separation:** Message signatures cover the ASCII label `ma:msg`
+  followed by the canonical unsigned `Headers` (§3). The label separates them
+  from DID document proofs, which use `ma:doc`. The label MUST be included in
+  both signing and verification.
+
+- **Broadcasts are public:** `application/vnd.ma.broadcast` is unencrypted;
+  its headers and content are visible to anyone who receives it. Encrypted
+  point-to-point messages reveal only envelope field sizes and the ML-KEM
+  ciphertext in transit.
+
+- **Key rotation and history:** The DID method keeps no key history. A sender
+  whose signing key is rotated out cannot have old messages verified from
+  the current DID document alone; receivers that need long-term
+  verifiability must retain the relevant DID document version alongside
+  message records ([did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) §5.2).
+
+- **Identity root:** Sender authenticity depends on authenticating the sender's
+  DID document through IPNS, whose root key is classical Ed25519
+  ([did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) §5.5).
 
 ## References
 

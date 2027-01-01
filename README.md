@@ -73,7 +73,7 @@ implementation must agree on.
 
 - [did:ma Method Specification](did-ma-spec-v1.1.md) — Method syntax (`did:ma:<ipns-key>#<fragment>`),
   DID document structure, `Multikey` verification methods, `MaMLDSASignature2026`
-  proof type (ML-DSA-65 over BLAKE3), dag-cbor serialisation,
+  proof type (ML-DSA-65 over `ma:doc`-labelled dag-cbor), dag-cbor serialisation,
   CRUD operations, verifiable data registry, security and privacy considerations.
 - [Messaging Format](ma-messaging-format-v1.md) — Signed CBOR message envelope,
   foundational message types (`vnd.ma.message`, `vnd.ma.broadcast`),

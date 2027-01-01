@@ -260,8 +260,9 @@ normative within `did:ma`. Implementations MUST use this proof type for all
 body.
 
 `did:ma` uses dag-cbor as its canonical serialisation format and BLAKE3 as
-its hash function. dag-cbor is faster to encode and decode than JSON-LD, and
-BLAKE3 provides 256-bit hash output with high computational efficiency. This
+its hash function for content hashing and key derivation. dag-cbor is faster
+to encode and decode than JSON-LD, and BLAKE3 provides 256-bit hash output
+with high computational efficiency. This
 keeps document encoding and key material within the IPLD/multiformat ecosystem
 while avoiding the overhead of JSON-LD canonicalization (URDNA2015/RDFC-1.0).
 
@@ -279,8 +280,9 @@ following characteristics:
    present as an empty proof: all four proof properties (`type`,
    `verificationMethod`, `proofPurpose`, `proofValue`) are present and set to
    the empty string.
-1. **Hash function:** BLAKE3-256, producing a 32-byte digest of the dag-cbor payload.
-1. **Input to sign/verify:** The 32-byte BLAKE3 digest (not the raw dag-cbor bytes).
+1. **Domain label:** The ASCII byte string `ma:doc` (6 bytes).
+1. **Input to sign/verify:** `ma:doc` followed by the dag-cbor payload bytes.
+   The payload is signed directly, without a precomputed hash.
 1. **Signature encoding:** The raw ML-DSA-65 signature bytes (3309 bytes) are
    encoded using multibase Base58Btc (prefix `z`), with no multicodec prefix.
    The fixed proof type identifies the signature algorithm.
@@ -292,10 +294,10 @@ following characteristics:
    array.
 
    This differs from W3C Data Integrity proof suites in that it uses dag-cbor
-   (not JSON-LD canonicalization) as the serialisation format and BLAKE3 (not
-   SHA-256) as the hash function. It uses multicodec prefixes on keys;
-   signatures are encoded without a multicodec prefix because the fixed proof
-   type identifies the algorithm.
+   (not JSON-LD canonicalization) as the serialisation format and signs the
+   domain-separated dag-cbor payload directly. It uses multicodec prefixes on
+   keys; signatures are encoded without a multicodec prefix because the fixed
+   proof type identifies the algorithm.
 
 #### 2.4.2 Proof Structure
 
@@ -323,11 +325,11 @@ following characteristics:
 
 1. **Serialize to dag-cbor:** Encode the payload document as dag-cbor
    (RFC 8949, deterministic encoding with lexicographically sorted map keys).
-1. **Hash:** Compute the BLAKE3-256 hash of the dag-cbor bytes, producing a
-   32-byte digest.
+1. **Domain-separate:** Prepend the ASCII label `ma:doc` to the dag-cbor
+   payload bytes.
 
-1. **Sign:** Sign the 32-byte digest with the ML-DSA-65 private key (signing
-   seed) corresponding to the assertion method.
+1. **Sign:** Sign the labelled payload bytes with the ML-DSA-65 private key
+   (signing seed) corresponding to the assertion method.
 
 1. **Encode:** Encode the raw 3309-byte signature using multibase Base58Btc
    (prefix `z`); do not add a multicodec prefix.
@@ -351,12 +353,14 @@ following characteristics:
    empty proof, exactly as in §2.4.3.
 
 1. **Serialize** the payload to dag-cbor (sorted keys).
-1. **Hash** the dag-cbor bytes with BLAKE3-256.
+1. **Domain-separate:** Prepend the ASCII label `ma:doc` to the dag-cbor
+   payload bytes.
 1. **Decode the signature** from `proof.proofValue`: strip the multibase prefix
    and decode Base58Btc, yielding the raw ML-DSA-65 signature bytes (3309
    bytes). No multicodec prefix is present.
 
-1. **Verify** the ML-DSA-65 signature against the hash and the decoded public key.
+1. **Verify** the ML-DSA-65 signature against the labelled payload bytes and
+   the decoded public key.
 
 ### 2.5 Serialisation
 
@@ -384,11 +388,10 @@ structure tables above:
 
 #### 2.5.3 Canonical Serialisation (Signing)
 
-For signing, hashing, and proof computation, DID documents are serialised to
-dag-cbor. Map keys MUST be sorted lexicographically (dag-cbor deterministic
-encoding) to ensure all implementations produce identical bytes for the same
-logical structure. dag-cbor is the canonical format for computing document
-hashes and proof signatures.
+For signing and proof computation, DID documents are serialised to dag-cbor.
+Map keys MUST be sorted lexicographically (dag-cbor deterministic encoding) to
+ensure all implementations produce identical bytes for the same logical
+structure. dag-cbor is the canonical format for proof signatures.
 
 ### 2.6 Method-Specific Extensions Namespace
 
@@ -479,8 +482,8 @@ To create a `did:ma` identifier and its associated DID document:
 1. **Sign the document.** Create a proof of type `MaMLDSASignature2026`:
    - Serialize the payload document — the document with `proof` set to an empty
      proof (§2.4.1) — to dag-cbor (sorted keys).
-   - Compute the BLAKE3-256 hash of the dag-cbor payload.
-   - Sign the hash with the ML-DSA-65 signing key.
+   - Prepend the ASCII domain label `ma:doc` to the dag-cbor payload bytes.
+   - Sign the labelled payload bytes with the ML-DSA-65 signing key.
    - Encode the raw 3309-byte signature as a multibase Base58Btc string,
      without a multicodec prefix.
    - Attach the proof to the document.
@@ -506,14 +509,21 @@ To resolve a `did:ma` identifier to a DID document:
 
    - Serialize the payload document — the document with `proof` set to an empty
      proof (§2.4.1) — to dag-cbor (sorted keys).
-   - Compute the BLAKE3-256 hash of the dag-cbor payload.
+   - Prepend the ASCII domain label `ma:doc` to the dag-cbor payload bytes.
    - Decode the multibase-encoded `proofValue` to the raw ML-DSA-65 signature
      bytes (no multicodec prefix).
-   - Verify the ML-DSA-65 signature against the assertion method's public key.
+   - Verify the ML-DSA-65 signature against the labelled payload bytes and the
+     assertion method's public key.
 1. **Return** the verified DID document.
 
 If the IPNS name cannot be resolved, return a `notFound` error. If the proof
 verification fails, return an `invalidDidDocument` error.
+
+When mapping a resolution result to the W3C DID Resolution data model,
+resolvers SHOULD populate `didDocumentMetadata` with `created` and `updated`
+from the document's `createdAt` and `updatedAt` fields, and `versionId` with
+the decimal sequence number of the IPNS record that resolved the DID. The
+method defines no `deactivated` flag; deactivation is described in §3.4.
 
 ### 3.3 Update
 
@@ -535,6 +545,10 @@ To update a `did:ma` DID document:
    updates, provided they have access to the IPNS private key. The IPNS key is
    required to update the name record; the ML-DSA-65 signing key is required to
    produce a valid proof.
+
+   The method keeps no key history: a signature verifies only against the
+   current DID document, so signatures made by a rotated-out key cannot be
+   verified from the DID alone after the update (§5.2).
 
 ### 3.4 Deactivate
 
@@ -587,9 +601,13 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
   `keyAgreement` verification method (§2.3.4). ML-KEM-768 provides NIST
   security category 3.
 
-- **BLAKE3-256** is used as the hash function for document payloads and key
-  derivation. BLAKE3 provides a 256-bit digest
-  (128-bit collision resistance) with performance advantages over SHA-256.
+- **BLAKE3-256** is used for message content hashing, key derivation, and
+  content-addressing checks. BLAKE3 provides a 256-bit digest (128-bit
+  collision resistance) with performance advantages over SHA-256. Signed
+  inputs are domain-separated: document proofs prepend `ma:doc` and message
+  signatures prepend `ma:msg`
+  ([ma-messaging-format-v1.md](ma-messaging-format-v1.md) §3). ML-DSA-65
+  hashes its signed inputs internally per FIPS 204.
 
 - The IPNS root key and IPNS record signatures are classical Ed25519 and are
   not post-quantum (see §5.5).
@@ -606,14 +624,19 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 - Key rotation is performed by updating the DID document with new verification
   methods and re-signing.
 
+- There is no key history: a signed artefact is verifiable only while its
+  signing key is present in the current DID document. Retaining verification
+  of rotated-out signatures requires the relying party to keep the earlier
+  DID document version.
+
 - Compromised keys SHOULD be rotated immediately by publishing an updated
   document.
 
 ### 5.3 Document Integrity
 
 - DID documents are self-signed using the `MaMLDSASignature2026` proof type.
-- The proof covers the entire document (excluding the proof itself) via dag-cbor
-  serialisation and BLAKE3 hashing.
+- The proof covers the entire document (excluding the proof itself) via
+  dag-cbor serialisation prefixed with the ASCII domain label `ma:doc`.
 
 - IPFS content addressing provides an additional integrity check — the CID of
   the document is a hash of its content.
@@ -644,6 +667,15 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
   control of the `did:ma` method. Application-layer payloads are protected by
   ML-KEM-768 and ML-DSA-65, but transport-level authentication remains as
   strong as the underlying iroh implementation.
+
+- Encrypted messages are addressed to the recipient's long-term
+  `keyAgreement` key, which is published in the DID document. The method
+  therefore provides no forward secrecy: an adversary who records envelopes
+  and later obtains the recipient's ML-KEM-768 decapsulation key can decrypt
+  every message encrypted to it, including messages sent before the
+  compromise, and a leaked key decrypts future traffic until it is rotated. A
+  session protocol with ephemeral keys and a ratchet can be layered on top
+  using its own message types; it is outside the scope of this document.
 
 - If the IPNS private key is compromised, an attacker can publish a fraudulent
   DID document. Mitigation: destroy the key and inform relying parties out of
