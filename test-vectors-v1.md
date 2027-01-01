@@ -5,6 +5,12 @@
 
 ## 1. Conventions
 
+- These vectors are **normative conformance vectors**: each check instantiates
+  a requirement of [did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) or
+  [ma-messaging-format-v1.md](ma-messaging-format-v1.md), and an implementation
+  that cannot verify them does not conform to the clause it instantiates.
+- The reference implementation verifies every vector below in `rust-ma-core`
+  (`tests/test_vectors.rs`).
 - Hex values are lowercase without a `0x` prefix. Line breaks and indentation
   inside code blocks are formatting only and are not part of a value.
 - ML-DSA-65 signing is randomised (hedged, FIPS 204), so each signature below
@@ -13,8 +19,8 @@
 - The message vectors fix `createdAt` and `exp`. A receiver applying the
   freshness and expiry bounds of
   [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5 rejects them as
-  stale. Signature verification (§3.2 of the same document) does not involve
-  the clock.
+  stale. Neither signature verification (§3.2) nor envelope decryption (§4.3)
+  involves the clock.
 - All seeds are test seeds and MUST NOT be used outside these vectors.
 
 ## 2. Seeds and identities
