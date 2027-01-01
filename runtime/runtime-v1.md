@@ -1,7 +1,7 @@
 # ma-runtime-v1 — 間 Runtime Specification
 
 **Status:** Recommendation
-**Version:** 1.2.8
+**Version:** 1.2.9
 **Date:** 1 January 2027
 
 ---
@@ -416,7 +416,7 @@ peers. This is a hard requirement.
 
 An actor verb message body is a single CBOR-encoded **term**: either an
 **atom** or a **tuple**. The term format and reply conventions are defined in
-[ma-messaging-format-v1.md §2.4](../core/ma-messaging-format-v1.md).
+[ma-messaging-format-v1.md §2.4](../ma-messaging-format-v1.md).
 
 ```abnf
 term  = atom / tuple
@@ -497,7 +497,7 @@ shape and its own required capability (see §7.3):
    - a content-type string describing the payload.
 
 Both are CBOR-encoded envelopes; see `ma-ipfs-service-v1.md` for the
-normative payload definitions. A message ID and replay window (§7.3) provide
+normative payload definitions. The message ID and the replay guard (§7.3) provide
 replay protection for both types.
 
 ### 7.3 Validation
@@ -510,7 +510,9 @@ Before acting on a request, the runtime MUST:
    These are two independent capabilities (see `ma-ipfs-service-v1.md` §4.2)
    — a principal granted one does not thereby gain the other.
 2. Check the root ACL for the required capability. No → reject.
-3. Apply replay protection (`ReplayGuard`, 120-second sliding window).
+3. Apply replay protection: reject a message whose `id` has been seen; an id is
+   retained at least until the message expires plus the clock skew (see
+   [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §5).
 4. For identity-publish: validate the CBOR envelope — verify the envelope
    signature; validate and verify the DID document (including proof);
    assert that the sender's IPNS identity matches the document's DID; then
@@ -1291,7 +1293,7 @@ Only `on_message` receives a CBOR-encoded `CastInput` value:
     "from":         text,        ; sender DID or DID-URL
     "to":           text,        ; recipient DID-URL
     "created_at":   integer,     ; Unix epoch seconds
-    "exp":          integer,     ; Unix epoch seconds (0 = never expires) — matches ma-messaging-format-v1.md §2's `exp` field name exactly, not spelled out as "expires"
+    "exp":          integer,     ; Unix epoch seconds, absolute expiry; MUST be nonzero and within the receiver's ceiling (ma-messaging-format-v1.md §1.1) — field name `exp`, not spelled out as "expires"
     "reply_to":     text / null, ; message ID being replied to (if any)
     "message_type": text,        ; MIME routing/dispatch category, e.g. "application/vnd.ma.message"
     "content_type": text,        ; MIME type of content

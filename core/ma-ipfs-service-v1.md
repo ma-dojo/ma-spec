@@ -34,7 +34,7 @@ originating request message.
 
 Request payloads are CBOR maps whose field names are snake_case, unlike the
 camelCase field names of the enclosing message envelope (see
-[ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1).
+[ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §1.1).
 
 ## 2. Message Types
 
@@ -151,7 +151,7 @@ The reply MUST set `replyTo` to the `id` of the originating request message.
 
 The receiver MUST maintain a replay cache keyed on the message `id` and retain
 each id for as long as the message can be valid
-([ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5). A request whose
+([ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §5). A request whose
 `id` has been seen MUST be rejected before the payload — and in particular its
 `ipns_secret_key` — is parsed or used. This applies to both message types.
 

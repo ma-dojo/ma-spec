@@ -80,7 +80,7 @@ The canonical string form is base36lower (multibase prefix `k`).
 
 The IPNS root key is a classical Ed25519 key. IPNS provides no post-quantum
 name system, so the identifier's trust root is not post-quantum; this residual
-risk is documented in §5.6.
+risk is documented in §5.5.
 
 Implementations MUST accept any IPNS Name that is a canonical CIDv1 string using
 the `libp2p-key` codec, encoded in base36lower (multibase prefix `k`), whose
@@ -390,13 +390,6 @@ encoding) to ensure all implementations produce identical bytes for the same
 logical structure. dag-cbor is the canonical format for computing document
 hashes and proof signatures.
 
-Note: Messages are signed in CBOR (RFC 8949) deterministic encoding — the same
-key ordering as dag-cbor, without IPLD links — because messages are not stored
-in IPFS. See
-[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §3 and §6.
-
-The CBOR representation uses the same property names as the JSON representation.
-
 ### 2.6 Method-Specific Extensions Namespace
 
 All method-specific extensions MUST be placed under the top-level `ma` key in
@@ -587,21 +580,19 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 ### 5.1 Cryptographic Algorithms
 
 - **ML-DSA-65** (FIPS 204) is used for all application-layer signing
-  operations, including DID document proofs and message signatures. ML-DSA-65
+  operations, including DID document proofs. ML-DSA-65
   provides NIST security category 3.
 
-- **ML-KEM-768** (FIPS 203) is used for key encapsulation in encrypted
-  messaging. ML-KEM-768 provides NIST security category 3.
+- **ML-KEM-768** (FIPS 203) is the key encapsulation mechanism of the
+  `keyAgreement` verification method (§2.3.4). ML-KEM-768 provides NIST
+  security category 3.
 
-- **BLAKE3-256** is used as the hash function for document payloads, message
-  content hashing, and key derivation. BLAKE3 provides a 256-bit digest
+- **BLAKE3-256** is used as the hash function for document payloads and key
+  derivation. BLAKE3 provides a 256-bit digest
   (128-bit collision resistance) with performance advantages over SHA-256.
 
-- **XChaCha20-Poly1305** is used for authenticated encryption of message content
-  in envelopes.
-
 - The IPNS root key and IPNS record signatures are classical Ed25519 and are
-  not post-quantum (see §5.6).
+  not post-quantum (see §5.5).
 
 ### 5.2 Key Management
 
@@ -630,16 +621,7 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 - IPNS records include their own signature, providing transport-level
   authenticity.
 
-### 5.4 Replay Protection
-
-- Messages carry a unique identifier (nanoid), a creation timestamp, an expiry,
-  and a content hash.
-
-- Message freshness, the expiry ceiling, clock-skew tolerance and replay
-  retention are specified in
-  [ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §5.
-
-### 5.5 Transport Authentication
+### 5.4 Transport Authentication
 
 - The `did:ma` method is transport-agnostic. Any transport that provides
   authenticated, encrypted channels MAY be used (e.g., direct peer-to-peer,
@@ -648,18 +630,18 @@ node running an IPNS resolver can resolve `did:ma` identifiers.
 - IPNS resolution depends on the security of the IPFS network and the DHT.
   Resolvers SHOULD verify IPNS record signatures.
 
-### 5.6 Residual Risks
+### 5.5 Residual Risks
 
 - The IPNS root is a classical Ed25519 key. An attacker with a
   cryptographically relevant quantum computer could, in principle, forge IPNS
   records or derive the IPNS private key, undermining the identifier's trust
-  root. Application-layer messages and DID document proofs remain protected by
+  root. DID document proofs remain protected by
   ML-DSA-65, but name resolution and update authority are not yet post-quantum.
   Migrating the IPNS root requires IPNS support that does not yet exist and is
   outside the scope of this method.
 
 - The iroh transport identity and its TLS stack are classical and outside the
-  control of the `did:ma` method. Application-layer envelopes are protected by
+  control of the `did:ma` method. Application-layer payloads are protected by
   ML-KEM-768 and ML-DSA-65, but transport-level authentication remains as
   strong as the underlying iroh implementation.
 
@@ -699,7 +681,7 @@ optional operational hints (e.g., language preference, transport capabilities).
   can fetch the document and observe its contents and update history.
 
 - IPNS resolution queries are visible to DHT participants.
-- Message content between actors can be encrypted end-to-end using the key
+- Content sent between actors can be encrypted end-to-end with the key
   agreement verification method, preventing content surveillance.
 
 ### 6.4 Stored Data Compromise
@@ -724,7 +706,7 @@ optional operational hints (e.g., language preference, transport capabilities).
 The `did:ma` method is the identity layer for the 間 actor framework.
 Messaging, service protocols, runtime behaviour, and access control are
 specified in the companion documents in this repository — see
-[ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) to start, or browse
+[ma-messaging-format-v1.md](ma-messaging-format-v1.md) to start, or browse
 [core/](core/README.md) and [runtime/](runtime/README.md).
 
 ## Test Vectors

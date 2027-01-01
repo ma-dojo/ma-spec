@@ -41,7 +41,7 @@ sequence (see §3.3).
 ## 2. Message Types
 
 All CRUD messages use multicodec-prefixed payloads per
-[ma-messaging-format-v1.md §1.1](../core/ma-messaging-format-v1.md). Codec `0x51`
+[ma-messaging-format-v1.md §1.1](../ma-messaging-format-v1.md). Codec `0x51`
 (cbor) MUST be used.
 
 | Direction | Message type | Payload |
@@ -224,7 +224,7 @@ arrives on `/ma/crud/0.0.1`, the runtime MUST reject it and reply with
 
 ## References
 
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md)
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md)
 - [ma-ipfs-service-v1.md](../core/ma-ipfs-service-v1.md)
 - [ma-acl-v1.md](../core/ma-acl-v1.md)
 - [runtime-v1.md](runtime-v1.md)

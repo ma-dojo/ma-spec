@@ -257,4 +257,4 @@ A missing or unresolvable CID MUST be treated as **deny all**.
 
 - [runtime-v1.md](../runtime/runtime-v1.md)
 - [crud-service-v1.md](../runtime/crud-service-v1.md)
-- [ma-messaging-format-v1.md](ma-messaging-format-v1.md)
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md)

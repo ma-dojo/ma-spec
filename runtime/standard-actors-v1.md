@@ -24,7 +24,7 @@ implementation-specific and outside the scope of this document.
 
 Companion documents:
 
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message-type
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message-type
   definitions and term format
 - [runtime-v1.md](runtime-v1.md) — runtime specification (§16 Reserved
   names registry)
@@ -44,7 +44,7 @@ Companion documents:
 ## 1. Notational conventions
 
 All content exchanged between actors is CBOR-encoded per
-[ma-messaging-format-v1.md §2.4](../core/ma-messaging-format-v1.md).
+[ma-messaging-format-v1.md §2.4](../ma-messaging-format-v1.md).
 
 - An **atom** is a CBOR text string beginning with `:` (e.g. `:ok`, `:ping`).
 - A **tuple** is a CBOR array whose first element is an atom

@@ -29,12 +29,13 @@ requirements it imposes.
 │                   → core/                                  │
 ├────────────────────────────────────────────────────────────┤
 │  identity         did:ma method + message envelope         │
-│                   → did-ma-spec-v1.1.md (this directory)   │
+│                   → did-ma-spec-v1.1.md                    │
+│                   → ma-messaging-format-v1.md              │
 └────────────────────────────────────────────────────────────┘
 ```
 
 - **Identity (root).** [did:ma Method Specification](did-ma-spec-v1.1.md) and
-  the [Messaging Format](core/ma-messaging-format-v1.md) are the only shared
+  the [Messaging Format](ma-messaging-format-v1.md) are the only shared
   contracts every implementation must agree on. You can use `did:ma` as a
   plain DID method with signed messaging and ignore everything else in this
   repository.
@@ -57,9 +58,9 @@ requirements it imposes.
 | You are… | Read |
 |---|---|
 | A user of operator / zscheme | The [zscheme handbook and reference](https://github.com/bahner/zscheme) — no spec reading required |
-| A client developer | [core/](core/README.md), then [zscheme/](zscheme/README.md) |
+| A client developer | [ma-messaging-format-v1.md](ma-messaging-format-v1.md), then [core/](core/README.md), then [zscheme/](zscheme/README.md) |
 | A runtime developer | [runtime/](runtime/README.md) and [core/](core/README.md) — build on the [ma-core](https://crates.io/crates/ma-core) Rust crate |
-| A DID method implementor | [did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) and [core/ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) only |
+| A DID method implementor | [did-ma-spec-v1.1.md](did-ma-spec-v1.1.md) and [ma-messaging-format-v1.md](ma-messaging-format-v1.md) only |
 
 ## Document Map
 
@@ -74,7 +75,7 @@ implementation must agree on.
   DID document structure, `Multikey` verification methods, `MaMLDSASignature2026`
   proof type (ML-DSA-65 over BLAKE3), dag-cbor serialisation,
   CRUD operations, verifiable data registry, security and privacy considerations.
-- [Messaging Format](core/ma-messaging-format-v1.md) — Signed CBOR message envelope,
+- [Messaging Format](ma-messaging-format-v1.md) — Signed CBOR message envelope,
   foundational message types (`vnd.ma.message`, `vnd.ma.broadcast`),
   encryption envelope, replay protection, correlation semantics.
 - [Test Vectors](test-vectors-v1.md) — Concrete seeds, a signed DID document, a

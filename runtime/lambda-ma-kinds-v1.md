@@ -25,7 +25,7 @@ Companion documents:
 - [lambda-ma-v1.md](lambda-ma-v1.md) — the behavioural world profile
 - [standard-actors-v1.md](standard-actors-v1.md) — the reserved `#root`
   and `#scheduler` actors
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message
   envelopes and term encoding
 - [runtime-v1.md](runtime-v1.md) — runtime spec, including the base
   runtime ctx (§3.4)
@@ -57,7 +57,7 @@ Companion documents:
 ## 1. Notational conventions
 
 All content exchanged between actors is CBOR-encoded per
-[ma-messaging-format-v1.md §2.4](../core/ma-messaging-format-v1.md).
+[ma-messaging-format-v1.md §2.4](../ma-messaging-format-v1.md).
 
 - An **atom** is a CBOR text string beginning with `:` (e.g. `:ok`, `:look`).
 - A **tuple** is a CBOR array whose first element is an atom

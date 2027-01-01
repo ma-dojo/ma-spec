@@ -1,8 +1,8 @@
 # ma-lambda-ma-scheme-v1 — Embedded Actor Scripting Language
 
 **Status:** Recommendation
-**Version:** 1.3.0
-**Date:** 14 December 2026
+**Version:** 1.3.1
+**Date:** 1 January 2027
 
 ---
 
@@ -76,8 +76,8 @@ Companion documents:
 - [runtime-v1.md](runtime-v1.md) — entity/kind plugin model, ACL,
   fragment routing, and behaviour-source resolution (`EntityNode.behaviour`,
   `KindNode.behaviour` source links)
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — term format
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — term format
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message
   envelope
 
 ---
@@ -387,7 +387,7 @@ these accessor names):
 | `(msg-from msg)` | string | Sender DID-URL |
 | `(msg-to msg)` | string | Recipient DID-URL (this entity) |
 | `(msg-created-at msg)` | integer | Unix seconds the message was created |
-| `(msg-exp msg)` | integer | Unix seconds — absolute epoch timestamp when this message expires (`0` = never expires). Matches the wire field name `exp` exactly (ma-messaging-format-v1.md §2), not spelled out as `expires`. Not a duration/TTL — do not subtract from `msg-created-at` expecting a relative offset without checking for `0` first |
+| `(msg-exp msg)` | integer | Unix seconds — absolute epoch timestamp when this message expires. Matches the wire field name `exp` exactly ([ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §1.1), not spelled out as `expires`. Not a duration/TTL — do not subtract from `msg-created-at` expecting a relative offset |
 | `(msg-reply-to msg)` | string or `#f` | Message ID this is a reply to, if any |
 | `(msg-type msg)` | string | MIME message type — the routing/dispatch category, e.g. `"application/vnd.ma.chat"`, `"application/vnd.ma.emote"`, `"application/vnd.ma.broadcast"`, `"application/vnd.ma.message"` (see table below) |
 | `(msg-content-type msg)` | string | MIME content type — the *format* of `msg-content`'s payload bytes, e.g. `"application/vnd.ma.term"`, `"application/cbor"`, `"text/plain"` |
@@ -492,7 +492,7 @@ map entry ordering. The string-key restriction is specifically chosen so
 that deterministic map encoding and stable persisted state are practical.
 
 This mirrors the existing wire convention used throughout ma
-([ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md)): a verb
+([ma-messaging-format-v1.md](../ma-messaging-format-v1.md)): a verb
 dispatch term is either a bare atom (`:ping`) or an array whose first element
 is the verb atom (`[:enter, "ticket-123"]`). A script recovers the verb and
 arguments with:
@@ -1328,5 +1328,5 @@ An implementation conforms to this specification if it:
 
 - [zscheme-v1.md](../zscheme/zscheme-v1.md)
 - [runtime-v1.md](runtime-v1.md)
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md)
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md)
 - [ma-acl-v1.md](../core/ma-acl-v1.md)

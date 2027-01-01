@@ -28,9 +28,9 @@ tooling. For user documentation see the HANDBOOK and REFERENCE in the
 
 Companion documents:
 
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message-type
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message-type
   and term format
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message
   envelope
 - [crud-service-v1.md](../runtime/crud-service-v1.md) — local/remote
   path grammar
@@ -392,7 +392,7 @@ The implementation MUST:
 2. Parse the verb from the target's `#fragment:verb` suffix, or from the
    explicit `:verb` in the dynamic `(@ <expr> :verb …)` form.
 3. Send the message via `/ma/inbox/0.0.1`
-   ([ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md)).
+   ([ma-messaging-format-v1.md](../ma-messaging-format-v1.md)).
 4. Register a one-shot reply channel keyed by the message id.
 5. Suspend the evaluator until the reply arrives or timeout.
 6. On `:ok` reply, MUST return the payload as a String.
@@ -890,7 +890,7 @@ must be synchronous.
 
 - [RFC2119] Bradner, S., "Key words for use in RFCs to Indicate Requirement
   Levels", BCP 14, RFC 2119, March 1997.
-- [MA-MSG] [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md)
+- [MA-MSG] [ma-messaging-format-v1.md](../ma-messaging-format-v1.md)
 - [MA-CRUD] [crud-service-v1.md](../runtime/crud-service-v1.md)
 
 ### 16.2 Informative references

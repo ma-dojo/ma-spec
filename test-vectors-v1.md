@@ -12,7 +12,7 @@
   the same input produces different bytes.
 - The message vectors fix `createdAt` and `exp`. A receiver applying the
   freshness and expiry bounds of
-  [ma-messaging-format-v1.md](core/ma-messaging-format-v1.md) §5 rejects them as
+  [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §5 rejects them as
   stale. Signature verification (§3.2 of the same document) does not involve
   the clock.
 - All seeds are test seeds and MUST NOT be used outside these vectors.

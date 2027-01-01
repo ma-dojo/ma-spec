@@ -8,7 +8,7 @@ and the access-control model.
 
 **No — not for using `did:ma` as a DID.** The identity layer
 ([did-ma-spec-v1.1.md](../did-ma-spec-v1.1.md)) and the message envelope
-([ma-messaging-format-v1.md](ma-messaging-format-v1.md)) stand on their
+([ma-messaging-format-v1.md](../ma-messaging-format-v1.md)) stand on their
 own. You can mint DIDs, publish DID documents, and exchange signed
 messages without implementing anything else in this directory.
 
@@ -26,7 +26,6 @@ other implementations can render them.
 
 | Document | Defines |
 |---|---|
-| [ma-messaging-format-v1.md](ma-messaging-format-v1.md) | Signed CBOR message envelope, base message types, encryption, replay protection. The foundational wire contract. |
 | [ma-did-ma-fields-v1.md](ma-did-ma-fields-v1.md) | The `ma` key in DID documents: `ma.services` reachability, `ma.type` hint, service protocol ids. |
 | [ma-inbox-service-v1.md](ma-inbox-service-v1.md) | `/ma/inbox/0.0.1` — message delivery and actor verb dispatch, TTL/expiry, reply correlation. |
 | [ma-ipfs-service-v1.md](ma-ipfs-service-v1.md) | `/ma/ipfs/0.0.1` — delegated IPFS/IPNS publishing of DID documents. |
@@ -40,7 +39,7 @@ All documents in this directory are Version 1.1.0, Status Recommendation.
 
 - **Client developers** building anything that talks to ma actors:
   implement the services and message types you need. Start with the
-  messaging format, then the inbox service.
+  [messaging format](../ma-messaging-format-v1.md), then the inbox service.
 - **Runtime developers** implementing an actor framework: all of these
   are prerequisites — see [runtime/](../runtime/README.md).
 - **Not for end users.** If you just want to *use* operator or zscheme, read

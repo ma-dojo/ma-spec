@@ -36,7 +36,7 @@ registering entity.
 Companion documents:
 
 - [runtime-v1.md](runtime-v1.md) — runtime specification (§14 Entities)
-- [ma-messaging-format-v1.md](../core/ma-messaging-format-v1.md) — message-type definitions
+- [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) — message-type definitions
 - [standard-actors-v1.md](standard-actors-v1.md) — `#scheduler` wire
   interface reference
 

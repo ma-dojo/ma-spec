@@ -21,7 +21,7 @@ not queued in a persistent mailbox.
 | Persistence | Not expected (MAY be displayed and discarded) |
 
 `application/vnd.ma.chat` MUST be transmitted as an encrypted `Envelope`
-(see [ma-messaging-format-v1.md](ma-messaging-format-v1.md) §4).
+(see [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §4).
 Receivers MUST reject unencrypted instances.
 
 ## 2. Semantics
@@ -43,7 +43,7 @@ MUST NOT use it for messages that require durable delivery.
 
 The content body is an arbitrary byte sequence. The `contentType` field of the
 message (distinct from the message `type`, see
-[ma-messaging-format-v1.md](ma-messaging-format-v1.md) §1.1) determines how the
+[ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §1.1) determines how the
 body is interpreted. `text/plain` is RECOMMENDED for free-form chat text.
 
 ## 4. Delivery
