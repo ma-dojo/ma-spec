@@ -84,6 +84,12 @@ The sender-side default TTL is one hour: senders that do not choose an explicit
 expiry set `exp` to `now + 3600`, as defined in
 [ma-messaging-format-v1.md](../ma-messaging-format-v1.md) §1.1.
 
+The expiry ceiling is a delivery limit, not an archival lifetime: it bounds
+replay retention and covers transient network outages, not multi-day absence.
+Content that must outlive the message is stored by the receiving actor (for
+example an inbox actor) as its own persistent data and referenced by a message;
+persisted messages whose `exp` has passed are pruned as above.
+
 ## 5. Access Control
 
 Receivers MAY apply an ACL (see [ma-acl-v1.md](ma-acl-v1.md))

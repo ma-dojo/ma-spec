@@ -285,6 +285,12 @@ Algorithm:
 A message ID MUST NOT be forgotten before the message itself would be rejected
 as expired, so an accepted message cannot be replayed while it is still valid.
 
+Messages are short-lived by design: the expiry ceiling bounds replay retention
+and sets a delivery window of at most one day, intended to cover transient
+network outages rather than multi-day absence. Content that must outlive the
+message belongs in content-addressed storage such as an actor inbox, referenced
+by the message; once the window has passed, the sender must send again.
+
 ## 6. Wire Format
 
 All messages and envelopes are CBOR-encoded (RFC 8949) for transport, in
