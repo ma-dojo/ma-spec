@@ -682,7 +682,9 @@ transport delivery. The evaluation order is:
 The routing decision is based on the recipient `to`, not on the sender
 `from`. The sender field participates in authentication, ACL checks, reply
 correlation, and plugin-visible message context, but it MUST NOT be used to
-decide whether the recipient is local or remote.
+decide whether the recipient is local or remote. Whether a local delivery
+omits the `Envelope` is likewise a transport-layer decision, never a choice by
+the sending entity.
 
 **Rule:** Fragment routing applies to `/ma/inbox/0.0.1`. The runtime MUST
 apply the entity's own ACL before dispatch.

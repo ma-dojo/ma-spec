@@ -234,20 +234,21 @@ intentional.
 
 ### 4.2.1 Local routing exception
 
-A runtime MAY deliver a message directly through an internal entity queue
-without enclosing it in an `Envelope` when the target's base DID exactly equals
-the runtime's own base DID. The base DID comparison removes any fragment and
-MUST compare the complete remaining DID; textual prefix matching is forbidden.
+The transport layer MAY deliver a message directly through an internal entity
+queue without enclosing it in an `Envelope` when the sender and recipient are
+served by the same runtime and no part of the delivery crosses a registered
+transport boundary. This is a transport-local decision: a sending entity MUST
+NOT choose or infer whether encryption is applied.
 
-This exception applies only when no part of the delivery crosses a registered
-transport boundary. It MAY also be used for a fragment-addressed entity that
-has its own key material. A delivery that crosses a transport boundary MUST
-follow the message type's encryption requirement, including when both endpoints
-run on the same host or advertise the same transport endpoint.
+The exception exists because the runtime would otherwise encrypt to itself and
+decrypt again in the same process. It MAY also be used for a fragment-addressed
+entity that has its own key material. A delivery that crosses a transport
+boundary MUST follow the message type's encryption requirement, including when
+both endpoints run on the same host or advertise the same transport endpoint.
 
-An in-process loopback is not a licence to skip encryption: a delivery to a
-recipient whose base DID differs from the runtime's own base DID MUST be
-encrypted even when both endpoints are served by the same runtime process.
+An implementation that identifies local recipients by base DID MUST compare the
+complete base DID, with any fragment removed; textual prefix matching is
+forbidden. A recipient served by a different runtime MUST be encrypted.
 
 After a remote message has been decrypted and verified at ingress, a runtime
 MAY route the resulting `Message` through its internal queues without
